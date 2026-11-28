@@ -36,7 +36,7 @@ import {
 } from 'react-router-dom';
 import { InstanceDetails } from 'src/components/overview/InstanceDetails';
 import { GoToInstance } from 'src/components/task/GoToInstance';
-import { RerunFailedButton } from 'src/components/task/RerunFailedButton';
+import { GroupActions } from 'src/components/task/GroupActions';
 import { TASK_EXECUTIONS_QUERY_KEY } from 'src/services/getTaskExecutions';
 import {
   getInstanceDetail,
@@ -247,7 +247,7 @@ export const TaskPage: React.FC = () => {
             <GoToInstance onOpen={params.openInstance} />
             <StartFromControl from={params.from} onChange={params.setFrom} />
             <Box flex={1} />
-            <RerunFailedButton
+            <GroupActions
               taskName={taskName}
               failing={task.counts.failing}
               onDone={refresh}

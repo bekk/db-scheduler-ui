@@ -19,14 +19,22 @@ import {
   AlertDialogHeader,
   AlertDialogOverlay,
   Button,
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuList,
   useToast,
 } from '@chakra-ui/react';
+import { ChevronDownIcon } from '@chakra-ui/icons';
 import { useRef, useState } from 'react';
 import { rerunFailed } from 'src/services/rerunFailed';
 import { getReadonly } from 'src/utils/config';
 
-/** Reruns every failing execution of the task, not only the loaded ones, after a confirmation. */
-export const RerunFailedButton: React.FC<{
+/**
+ * Actions on all of a task's instances, not only the loaded ones, each behind a confirmation.
+ * A menu so more can join it (e.g. delete all).
+ */
+export const GroupActions: React.FC<{
   taskName: string;
   failing: number;
   onDone: () => void;
@@ -36,7 +44,7 @@ export const RerunFailedButton: React.FC<{
   const cancelRef = useRef<HTMLButtonElement>(null);
   const toast = useToast();
 
-  if (getReadonly() || failing === 0) {
+  if (getReadonly()) {
     return null;
   }
 
@@ -66,15 +74,29 @@ export const RerunFailedButton: React.FC<{
 
   return (
     <>
-      <Button
-        size="sm"
-        colorScheme="red"
-        variant="outline"
-        isDisabled={busy}
-        onClick={() => setConfirming(true)}
-      >
-        Rerun all {failing.toLocaleString()} failed…
-      </Button>
+      <Menu placement="bottom-end">
+        <MenuButton
+          as={Button}
+          size="sm"
+          variant="outline"
+          bgColor="white"
+          rightIcon={<ChevronDownIcon />}
+          isLoading={busy}
+        >
+          Group actions
+        </MenuButton>
+        <MenuList fontSize="sm">
+          <MenuItem
+            isDisabled={failing === 0}
+            color={failing > 0 ? 'red.600' : undefined}
+            onClick={() => setConfirming(true)}
+          >
+            {failing > 0
+              ? `Rerun all ${failing.toLocaleString()} failed…`
+              : 'Rerun all failed (none failing)'}
+          </MenuItem>
+        </MenuList>
+      </Menu>
       <AlertDialog
         isOpen={confirming}
         leastDestructiveRef={cancelRef}

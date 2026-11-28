@@ -15,6 +15,10 @@ import { ChevronDownIcon, ChevronUpIcon } from '@chakra-ui/icons';
 import { Box, Button, Collapse, Grid, HStack, Text } from '@chakra-ui/react';
 import { formatDistanceToNowStrict, isBefore } from 'date-fns';
 import { useEffect } from 'react';
+import {
+  StatusLabel,
+  StatusLabelKind,
+} from 'src/components/common/StatusLabel';
 import { ExecutionRow } from 'src/models/ExecutionPage';
 import { InstanceStatus } from 'src/models/InstanceDetail';
 import colors from 'src/styles/colors';
@@ -22,30 +26,10 @@ import { dateFormatText } from 'src/utils/dateFormatText';
 import { isOverdue, overdueColor } from 'src/utils/overdue';
 import { timeSections } from 'src/utils/timeSections';
 
-const statusLabel: Record<InstanceStatus, string> = {
+const statusLabel: Record<InstanceStatus, StatusLabelKind> = {
   FAILED: 'Failed',
   RUNNING: 'Running',
   SCHEDULED: 'Scheduled',
-};
-
-const statusColor: Record<InstanceStatus, string> = {
-  FAILED: colors.failed['200'],
-  RUNNING: colors.running['300'],
-  SCHEDULED: colors.primary['400'],
-};
-
-// The Overview's row tints, so a failing instance looks like a failing task.
-const rowTint: Record<
-  InstanceStatus,
-  { bg: string; border: string; hover: string }
-> = {
-  FAILED: { bg: '#fcf3f3', border: '#f3dede', hover: '#f7e8e8' },
-  RUNNING: { bg: '#f6f8fd', border: '#e7edf9', hover: '#eef2fc' },
-  SCHEDULED: {
-    bg: colors.primary['100'],
-    border: colors.primary['300'],
-    hover: colors.primary['200'],
-  },
 };
 
 interface ExecutionTableProps {
@@ -73,7 +57,7 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
 }) => {
   const columns = hideStatus
     ? 'minmax(16rem, 2.4fr) 1.2fr 1.3fr 4.5rem 6rem'
-    : 'minmax(16rem, 2.4fr) 0.8fr 1.2fr 1.3fr 4.5rem 6rem';
+    : '7rem minmax(16rem, 2.4fr) 1.2fr 1.3fr 4.5rem 6rem';
   const sections = timeSections(rows, new Date());
 
   // Bring a newly expanded row into view; its details push the rows below it down.
@@ -86,12 +70,20 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
   }, [selected]);
 
   return (
-    <Box>
+    // One bordered table, rows divided by rules; time sections are bands inside it.
+    <Box
+      bgColor="white"
+      border="1px solid"
+      borderColor={colors.primary['300']}
+      borderRadius="8px"
+      overflow="hidden"
+    >
       <Grid
         templateColumns={columns}
         gap={3}
         px={4}
-        pb={2}
+        py={3}
+        bgColor="#fafafa"
         borderBottom="1px solid"
         borderBottomColor={colors.primary['300']}
         fontSize="xs"
@@ -100,16 +92,21 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
         letterSpacing="wider"
         color={colors.primary['400']}
       >
-        <Text>Instance</Text>
         {!hideStatus && <Text>Status</Text>}
+        <Text>Instance</Text>
         <Text>{nextRunLabel}</Text>
         <Text>Last run</Text>
         <Text textAlign="right">Fails</Text>
         <span />
       </Grid>
       {sections.map((section) => (
-        <Box key={section.key} mt={4}>
+        <Box key={section.key}>
           <Text
+            px={4}
+            py={1.5}
+            bgColor="#fafafa"
+            borderBottom="1px solid"
+            borderBottomColor={colors.primary['200']}
             fontSize="xs"
             fontWeight="bold"
             textTransform="uppercase"
@@ -117,7 +114,6 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
             color={
               section.key === 'overdue' ? overdueColor : colors.primary['500']
             }
-            mb={2}
           >
             {section.label}
             <Text as="span" fontWeight="normal" color={colors.primary['400']}>
@@ -126,35 +122,38 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
             </Text>
           </Text>
           {section.rows.map((row) => {
-            const tint = rowTint[row.status];
             const isSelected = row.taskInstance === selected;
             return (
               <Box
                 key={row.taskInstance}
                 id={rowDomId(row.taskInstance)}
-                mb={2}
-                bgColor={isSelected ? 'white' : tint.bg}
-                border="1px solid"
-                borderColor={isSelected ? colors.running['300'] : tint.border}
-                boxShadow={isSelected ? 'md' : undefined}
-                borderRadius="8px"
-                overflow="hidden"
+                borderBottom="1px solid"
+                borderBottomColor={colors.primary['200']}
+                // An open row is marked by an accent bar along its left edge.
+                boxShadow={
+                  isSelected
+                    ? `inset 3px 0 0 ${colors.running['300']}`
+                    : undefined
+                }
               >
                 <Grid
                   templateColumns={columns}
                   gap={3}
                   alignItems="center"
                   px={4}
-                  py={3}
-                  bgColor={isSelected ? colors.running['100'] : undefined}
+                  py={2.5}
+                  bgColor={isSelected ? '#f3f5fd' : undefined}
                   cursor="pointer"
                   transition="background-color 0.12s ease"
-                  _hover={{
-                    bgColor: isSelected ? colors.running['100'] : tint.hover,
-                  }}
+                  _hover={{ bgColor: isSelected ? '#f3f5fd' : '#f7f8fc' }}
                   onClick={() => onSelect(row.taskInstance)}
                   title={isSelected ? 'Hide details' : 'Show details'}
                 >
+                  {!hideStatus && (
+                    <Box>
+                      <StatusLabel kind={statusLabel[row.status]} />
+                    </Box>
+                  )}
                   <Box minW={0}>
                     <Text
                       fontFamily="mono"
@@ -168,15 +167,6 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
                       <DataPreview preview={row.taskDataPreview} />
                     )}
                   </Box>
-                  {!hideStatus && (
-                    <Text
-                      color={statusColor[row.status]}
-                      fontWeight="semibold"
-                      fontSize="sm"
-                    >
-                      {statusLabel[row.status]}
-                    </Text>
-                  )}
                   <NextRun row={row} />
                   <LastRun row={row} />
                   <Text
