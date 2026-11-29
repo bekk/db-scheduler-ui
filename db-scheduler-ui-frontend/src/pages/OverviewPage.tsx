@@ -13,7 +13,6 @@
  */
 import {
   Box,
-  Button,
   FormControl,
   FormLabel,
   Heading,
@@ -25,9 +24,11 @@ import {
   Tbody,
   Td,
   Text,
+  Tooltip,
   Tr,
 } from '@chakra-ui/react';
-import { ArrowForwardIcon } from '@chakra-ui/icons';
+import { ChevronRightIcon } from '@chakra-ui/icons';
+import { formatDistanceToNowStrict } from 'date-fns';
 import { useQuery } from '@tanstack/react-query';
 import {
   StatusLabel,
@@ -47,9 +48,8 @@ import { summarizeOverview } from 'src/utils/overviewSummary';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   absoluteTitle,
-  lastRunText,
   nextRunText,
-  subLine,
+  parseDate,
 } from 'src/utils/overviewWording';
 
 // Matches the app-wide default in App.tsx; named here because this query overrides it.
@@ -155,11 +155,11 @@ const ColumnLabels: React.FC = () => (
     <Td sx={columnLabelSx} width="1%">
       Status
     </Td>
-    <Td sx={columnLabelSx} width="18%">
+    <Td sx={columnLabelSx} width="16%">
       Next run
     </Td>
-    <Td sx={columnLabelSx} width="18%">
-      Last run
+    <Td sx={columnLabelSx} width="16%">
+      Instances
     </Td>
     <Td sx={columnLabelSx} width="1%" />
   </Tr>
@@ -194,7 +194,8 @@ const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
       cursor={task.instanceCount > 0 ? 'pointer' : 'default'}
       title={hint}
     >
-      <Td>
+      {/* TableContainer turns wrapping off; long names may wrap rather than widen the table. */}
+      <Td whiteSpace="normal" overflowWrap="anywhere">
         {/* No type icon in front: the sub-line says "recurring", and names stay in line with
             the column label. */}
         <Box minW={0}>
@@ -207,13 +208,28 @@ const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
           >
             {task.taskName}
           </Text>
-          <Box color={colors.primary['400']} fontSize="sm">
-            {subLine(task)}
-          </Box>
+          {/* The task's kind; a recurring task's schedule could go here once db-scheduler
+              exposes it. */}
+          {task.recurring !== null && (
+            <Text color={colors.primary['400']} fontSize="sm">
+              {task.recurring ? 'Recurring' : 'One-time'}
+            </Text>
+          )}
         </Box>
       </Td>
       <Td>
-        <StatusLabel kind={labelKind[task.worstStatus]} />
+        {/* The last run lives here now: it explains the status it sits on. */}
+        <Tooltip
+          label={lastRunHint(task)}
+          isDisabled={!lastRunHint(task)}
+          placement="top"
+          hasArrow
+          openDelay={200}
+        >
+          <Box display="inline-block">
+            <StatusLabel kind={labelKind[task.worstStatus]} />
+          </Box>
+        </Tooltip>
       </Td>
       <Td>
         <HStack spacing={2}>
@@ -225,30 +241,52 @@ const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
           </Text>
         </HStack>
       </Td>
-      <Td>{lastRunText(task)}</Td>
-      <Td textAlign="right" width="1%" whiteSpace="nowrap">
+      <Td whiteSpace="nowrap">
+        <InstancesCell task={task} />
+      </Td>
+      <Td textAlign="right" width="1%">
         {task.instanceCount > 0 && (
-          <Button
-            size="xs"
-            variant="outline"
-            bgColor="white"
-            color={colors.primary['600']}
-            rightIcon={<ArrowForwardIcon />}
+          <ChevronRightIcon
+            boxSize={5}
+            color={colors.primary['400']}
             aria-label={`Open the task page for ${task.taskName}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              open();
-            }}
-          >
-            {task.instanceCount === 1
-              ? '1 instance'
-              : `${task.instanceCount.toLocaleString()} instances`}
-          </Button>
+          />
         )}
       </Td>
     </Tr>
   );
 };
+
+// A recurring task has one instance by construction, so only the others show a count.
+const InstancesCell: React.FC<{ task: OverviewTask }> = ({ task }) => {
+  if (task.recurring || task.instanceCount === 0) {
+    return <Text color={colors.primary['300']}>—</Text>;
+  }
+  return (
+    <Text color={colors.primary['500']}>
+      {task.instanceCount.toLocaleString()}
+      {task.counts.failing > 0 && (
+        <Text as="span" color={colors.failed['200']}>
+          {' · '}
+          {task.counts.failing.toLocaleString()} failing
+        </Text>
+      )}
+    </Text>
+  );
+};
+
+function lastRunHint(task: OverviewTask): string | null {
+  const success = parseDate(task.lastSuccess);
+  const failure = parseDate(task.lastFailure);
+  const failedLast = failure && (!success || failure > success);
+  const latest = failedLast ? failure : success;
+  if (!latest) {
+    return null;
+  }
+  return `Last ${
+    failedLast ? 'failure' : 'success'
+  } ${formatDistanceToNowStrict(latest, { addSuffix: true })}`;
+}
 
 const MessageRow: React.FC<{ message: string }> = ({ message }) => (
   <Tr>

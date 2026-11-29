@@ -24,12 +24,16 @@ export type StatusLabelKind =
 
 // Soft tints rather than the legacy page's bordered boxes, so the label informs without
 // dominating the row.
-const looks: Record<StatusLabelKind, { bg: string; color: string }> = {
+const looks: Record<
+  StatusLabelKind,
+  { bg: string; color: string; dashed?: boolean }
+> = {
   Failed: { bg: '#fbeaea', color: colors.failed['200'] },
   Failing: { bg: '#fbeaea', color: colors.failed['200'] },
   Running: { bg: '#eaeefc', color: colors.running['400'] },
   Scheduled: { bg: colors.primary['200'], color: colors.primary['500'] },
-  Idle: { bg: 'transparent', color: colors.primary['400'] },
+  // Outlined, not filled: nothing is there, but it should still read as a label.
+  Idle: { bg: 'transparent', color: colors.primary['400'], dashed: true },
 };
 
 /** A compact status pill for table rows. */
@@ -44,6 +48,8 @@ export const StatusLabel: React.FC<{ kind: StatusLabelKind }> = ({ kind }) => {
       fontWeight="medium"
       borderRadius="999px"
       bgColor={look.bg}
+      border="1px dashed"
+      borderColor={look.dashed ? colors.primary['300'] : 'transparent'}
       color={look.color}
       px={2.5}
       py={0.5}
