@@ -29,7 +29,6 @@ import {
 } from '@chakra-ui/react';
 import { ArrowForwardIcon } from '@chakra-ui/icons';
 import { useQuery } from '@tanstack/react-query';
-import { RepeatIcon } from 'src/assets/icons';
 import {
   StatusLabel,
   StatusLabelKind,
@@ -154,10 +153,10 @@ const columnLabelSx = {
 
 const ColumnLabels: React.FC = () => (
   <Tr>
+    <Td sx={columnLabelSx}>Task</Td>
     <Td sx={columnLabelSx} width="1%">
       Status
     </Td>
-    <Td sx={columnLabelSx}>Task</Td>
     <Td sx={columnLabelSx} width="18%">
       Next run
     </Td>
@@ -169,7 +168,7 @@ const ColumnLabels: React.FC = () => (
 );
 
 const labelKind: Record<OverviewTask['worstStatus'], StatusLabelKind> = {
-  FAILING: 'Failed',
+  FAILING: 'Failing',
   RUNNING: 'Running',
   SCHEDULED: 'Scheduled',
   DORMANT: 'Idle',
@@ -198,26 +197,25 @@ const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
       title={hint}
     >
       <Td>
-        <StatusLabel kind={labelKind[task.worstStatus]} />
+        {/* No type icon in front: the sub-line says "recurring", and names stay in line with
+            the column label. */}
+        <Box minW={0}>
+          <Text
+            fontWeight="bold"
+            fontSize="md"
+            textTransform="uppercase"
+            letterSpacing="wide"
+            color={colors.primary['600']}
+          >
+            {task.taskName}
+          </Text>
+          <Box color={colors.primary['400']} fontSize="sm">
+            {subLine(task)}
+          </Box>
+        </Box>
       </Td>
       <Td>
-        <HStack align="center" spacing={2}>
-          <TaskTypeIcon task={task} />
-          <Box minW={0}>
-            <Text
-              fontWeight="bold"
-              fontSize="md"
-              textTransform="uppercase"
-              letterSpacing="wide"
-              color={colors.primary['600']}
-            >
-              {task.taskName}
-            </Text>
-            <Box color={colors.primary['400']} fontSize="sm">
-              {subLine(task)}
-            </Box>
-          </Box>
-        </HStack>
+        <StatusLabel kind={labelKind[task.worstStatus]} />
       </Td>
       <Td>
         <HStack spacing={2}>
@@ -256,27 +254,6 @@ const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
     </Tr>
   );
 };
-
-// Recurring tasks are marked with a repeat icon; everything else gets an empty slot of the
-// same width so task names stay aligned. Tasks whose type the server could not determine
-// (recurring === null) are left unmarked rather than implicitly labelled one-time.
-const TaskTypeIcon: React.FC<{ task: OverviewTask }> = ({ task }) =>
-  task.recurring === true ? (
-    <Box
-      as="span"
-      role="img"
-      aria-label="Recurring task"
-      title="Recurring task"
-      display="flex"
-      alignItems="center"
-      flexShrink={0}
-      color={colors.primary['400']}
-    >
-      <RepeatIcon boxSize={5} />
-    </Box>
-  ) : (
-    <Box aria-hidden="true" flexShrink={0} boxSize="1.25rem" />
-  );
 
 const MessageRow: React.FC<{ message: string }> = ({ message }) => (
   <Tr>

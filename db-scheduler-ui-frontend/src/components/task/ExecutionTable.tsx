@@ -57,7 +57,7 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
 }) => {
   const columns = hideStatus
     ? 'minmax(16rem, 2.4fr) 1.2fr 1.3fr 4.5rem 6rem'
-    : '7rem minmax(16rem, 2.4fr) 1.2fr 1.3fr 4.5rem 6rem';
+    : 'minmax(16rem, 2.4fr) 7rem 1.2fr 1.3fr 4.5rem 6rem';
   const sections = timeSections(rows, new Date());
 
   // Bring a newly expanded row into view; its details push the rows below it down.
@@ -92,8 +92,8 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
         letterSpacing="wider"
         color={colors.primary['400']}
       >
-        {!hideStatus && <Text>Status</Text>}
         <Text>Instance</Text>
+        {!hideStatus && <Text>Status</Text>}
         <Text>{nextRunLabel}</Text>
         <Text>Last run</Text>
         <Text textAlign="right">Fails</Text>
@@ -149,11 +149,6 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
                   onClick={() => onSelect(row.taskInstance)}
                   title={isSelected ? 'Hide details' : 'Show details'}
                 >
-                  {!hideStatus && (
-                    <Box>
-                      <StatusLabel kind={statusLabel[row.status]} />
-                    </Box>
-                  )}
                   <Box minW={0}>
                     <Text
                       fontFamily="mono"
@@ -167,6 +162,11 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
                       <DataPreview preview={row.taskDataPreview} />
                     )}
                   </Box>
+                  {!hideStatus && (
+                    <Box>
+                      <StatusLabel kind={statusLabel[row.status]} />
+                    </Box>
+                  )}
                   <NextRun row={row} />
                   <LastRun row={row} />
                   <Text

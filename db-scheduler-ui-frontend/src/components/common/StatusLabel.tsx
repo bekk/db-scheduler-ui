@@ -14,7 +14,13 @@
 import { Box } from '@chakra-ui/react';
 import colors from 'src/styles/colors';
 
-export type StatusLabelKind = 'Failed' | 'Running' | 'Scheduled' | 'Idle';
+// Failed describes an instance, Failing a task with failed instances; they look the same.
+export type StatusLabelKind =
+  | 'Failed'
+  | 'Failing'
+  | 'Running'
+  | 'Scheduled'
+  | 'Idle';
 
 // The legacy Scheduled page's status colours, so the two views read alike.
 const looks: Record<
@@ -22,6 +28,11 @@ const looks: Record<
   { border: string; bg: string; color: string; dashed?: boolean }
 > = {
   Failed: {
+    border: colors.failed['200'],
+    bg: colors.failed['100'],
+    color: colors.failed['200'],
+  },
+  Failing: {
     border: colors.failed['200'],
     bg: colors.failed['100'],
     color: colors.failed['200'],
