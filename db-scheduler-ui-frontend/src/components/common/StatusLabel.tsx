@@ -67,17 +67,19 @@ export const StatusLabel: React.FC<{
         <Box
           as="span"
           position="absolute"
-          top="-0.45rem"
-          right="-0.45rem"
-          minW="1.1rem"
-          h="1.1rem"
+          top="-0.4rem"
+          right="-0.4rem"
+          minW="1rem"
+          h="1rem"
           px={1}
           borderRadius="999px"
-          bgColor={colors.failed['200']}
-          color="white"
+          bgColor="white"
+          border="1px solid"
+          borderColor="#efc2c2"
+          color={colors.failed['200']}
           fontSize="10px"
-          fontWeight="semibold"
-          lineHeight="1.1rem"
+          fontWeight="medium"
+          lineHeight="calc(1rem - 2px)"
           textAlign="center"
           title={countTitle}
         >
