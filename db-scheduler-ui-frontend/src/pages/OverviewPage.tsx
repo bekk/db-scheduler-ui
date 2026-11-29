@@ -50,6 +50,7 @@ import {
   absoluteTitle,
   nextRunText,
   parseDate,
+  taskKindText,
 } from 'src/utils/overviewWording';
 
 // Matches the app-wide default in App.tsx; named here because this query overrides it.
@@ -208,11 +209,9 @@ const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
           >
             {task.taskName}
           </Text>
-          {/* The task's kind; a recurring task's schedule could go here once db-scheduler
-              exposes it. */}
           {task.recurring !== null && (
             <Text color={colors.primary['400']} fontSize="sm">
-              {task.recurring ? 'Recurring' : 'One-time'}
+              {taskKindText(task)}
             </Text>
           )}
         </Box>

@@ -62,6 +62,7 @@ import {
   dotColor,
   lastRunText,
   nextRunText,
+  taskKindText,
 } from 'src/utils/overviewWording';
 
 // Same interval as the Overview, so the two pages refresh alike.
@@ -387,7 +388,7 @@ const Header: React.FC<{ task: OverviewTask }> = ({ task }) => (
     <HStack spacing={2} fontSize="sm" color={colors.primary['400']} mt={1}>
       {task.recurring !== null && (
         <>
-          <Text>{task.recurring ? 'Recurring' : 'One-time'}</Text>
+          <Text>{taskKindText(task)}</Text>
           <Text>·</Text>
         </>
       )}

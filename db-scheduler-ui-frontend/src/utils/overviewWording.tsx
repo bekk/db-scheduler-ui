@@ -169,3 +169,11 @@ export function dotColor(status: OverviewTaskStatus): string {
   }
   return statusColors[status];
 }
+
+/** "Recurring · every 5m", "Recurring" or "One-time"; only meaningful when `recurring` is known. */
+export function taskKindText(task: OverviewTask): string {
+  if (!task.recurring) {
+    return 'One-time';
+  }
+  return task.schedule ? `Recurring · ${task.schedule}` : 'Recurring';
+}

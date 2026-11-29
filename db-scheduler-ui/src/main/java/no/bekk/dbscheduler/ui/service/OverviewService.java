@@ -21,7 +21,9 @@ import com.github.kagkarlsson.scheduler.task.helper.RecurringTaskWithPersistentS
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import no.bekk.dbscheduler.ui.model.OverviewTask;
@@ -64,11 +66,22 @@ public class OverviewService {
             .filter(this::isRecurringTaskDefinition)
             .map(Task::getName)
             .collect(Collectors.toSet());
+    // Only a RecurringTask has one schedule for the task; a persistent schedule is per instance.
+    Map<String, String> schedules = new HashMap<>();
+    for (Task<?> task : taskDefinitions) {
+      if (task instanceof RecurringTask<?> recurringTask) {
+        String description = describeSchedule(recurringTask);
+        if (description != null && !description.isBlank()) {
+          schedules.putIfAbsent(task.getName(), description);
+        }
+      }
+    }
     Set<String> summarizedTaskNames =
         summaries.stream().map(TaskSummary::taskName).collect(Collectors.toSet());
 
     List<OverviewTask> overviewTasks = new ArrayList<>();
-    summaries.forEach(summary -> overviewTasks.add(toOverviewTask(summary, recurringTaskNames)));
+    summaries.forEach(
+        summary -> overviewTasks.add(toOverviewTask(summary, recurringTaskNames, schedules)));
 
     if (taskDefinitionsAvailable) {
       taskDefinitions.stream()
@@ -82,13 +95,15 @@ public class OverviewService {
     return overviewTasks;
   }
 
-  private OverviewTask toOverviewTask(TaskSummary summary, Set<String> recurringTaskNames) {
+  private OverviewTask toOverviewTask(
+      TaskSummary summary, Set<String> recurringTaskNames, Map<String, String> schedules) {
     OverviewTaskCounts counts =
         new OverviewTaskCounts(
             summary.failingCount(), summary.runningCount(), summary.scheduledCount());
     return new OverviewTask(
         summary.taskName(),
         taskDefinitionsAvailable ? recurringTaskNames.contains(summary.taskName()) : null,
+        schedules.get(summary.taskName()),
         summary.instanceCount(),
         counts,
         worstStatus(counts),
@@ -102,6 +117,7 @@ public class OverviewService {
     return new OverviewTask(
         task.getName(),
         false,
+        null,
         0,
         new OverviewTaskCounts(0, 0, 0),
         OverviewTaskStatus.DORMANT,
@@ -119,6 +135,15 @@ public class OverviewService {
       return OverviewTaskStatus.RUNNING;
     }
     return OverviewTaskStatus.SCHEDULED;
+  }
+
+  // A custom Schedule's describe() is user code; a failure there must not take down the overview.
+  private static String describeSchedule(RecurringTask<?> task) {
+    try {
+      return task.getSchedule().describe();
+    } catch (RuntimeException e) {
+      return null;
+    }
   }
 
   private boolean isRecurringTaskDefinition(Task<?> task) {

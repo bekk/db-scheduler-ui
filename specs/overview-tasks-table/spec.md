@@ -119,6 +119,8 @@ non-null instance, not the most recent). One object per task name, suggestion:
 OverviewTask {
   taskName: string
   recurring: boolean | null      // null = could not determine (degraded mode)
+  schedule: string | null        // Schedule.describe() of a RecurringTask, e.g. "every 5m" (db-scheduler ≥ 17.3.0);
+                                 // null for one-time, persistent-schedule and degraded mode
   instanceCount: int
   counts: { failing: int, running: int, scheduled: int }
   worstStatus: "FAILING" | "RUNNING" | "SCHEDULED" | "DORMANT"
