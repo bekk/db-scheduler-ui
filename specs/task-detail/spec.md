@@ -146,7 +146,7 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
 
 - **Layout:** content capped at ~78rem so the columns stay together on wide screens. The list is one bordered table with rule-divided rows and a light status label per row (the Overview uses the same labels); run times are plain text. One toolbar row holds go-to-instance, the Start-from control and, on the right, Group actions.
 - **Time sections:** rows sit under headings computed from the loaded rows: one Running now and one Overdue section first (running rows usually have a past execution time, so in time order they sit among the overdue ones), then Next hour, Later today, Tomorrow and one per later day.
-- **Columns:** instance id · status · next run · last run · consecutive failures — the same on every tab. Every row has a status label.
+- **Columns:** instance id · status · next run · last run — the same on every tab. Every row has a status label; consecutive failures are a small count badge on its corner, as in the legacy list. Last run reads "failed 7 minutes ago" / "succeeded …", coloured, with no icon.
   - *Instance id:* full, monospace, wraps rather than being cut. Below it is a **one-line muted
     task-data preview**, only when task data is shown (`db-scheduler-ui.task-data`) and non-null.
     The server truncates it (≈100 chars of compact JSON); the full payload is in the expanded details.

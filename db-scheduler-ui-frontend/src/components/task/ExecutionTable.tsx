@@ -49,7 +49,7 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
   onSelect,
   renderDetails,
 }) => {
-  const columns = 'minmax(16rem, 2.4fr) 7rem 1.2fr 1.3fr 4.5rem 6rem';
+  const columns = 'minmax(16rem, 2.4fr) 7rem 1.2fr 1.3fr 6rem';
   const sections = timeSections(rows, new Date());
 
   // Bring a newly expanded row into view; its details push the rows below it down.
@@ -88,7 +88,6 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
         <Text>Status</Text>
         <Text>Next run</Text>
         <Text>Last run</Text>
-        <Text textAlign="right">Fails</Text>
         <span />
       </Grid>
       {sections.map((section) => (
@@ -155,23 +154,16 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
                     )}
                   </Box>
                   <Box>
-                    <StatusLabel kind={statusLabel[row.status]} />
+                    <StatusLabel
+                      kind={statusLabel[row.status]}
+                      count={row.consecutiveFailures}
+                      countTitle={`${row.consecutiveFailures} consecutive ${
+                        row.consecutiveFailures === 1 ? 'failure' : 'failures'
+                      }`}
+                    />
                   </Box>
                   <NextRun row={row} />
                   <LastRun row={row} />
-                  <Text
-                    textAlign="right"
-                    fontWeight="bold"
-                    color={
-                      row.consecutiveFailures > 0
-                        ? colors.failed['200']
-                        : colors.primary['300']
-                    }
-                  >
-                    {row.consecutiveFailures > 0
-                      ? `${row.consecutiveFailures}×`
-                      : '—'}
-                  </Text>
                   <Box textAlign="right">
                     <Button
                       size="xs"
@@ -325,7 +317,7 @@ const LastRun: React.FC<{ row: ExecutionRow }> = ({ row }) => {
       title={dateFormatText(latest.date)}
       color={latest.failed ? colors.failed['200'] : colors.success['200']}
     >
-      {latest.failed ? '✕ failed' : '✓ succeeded'}{' '}
+      {latest.failed ? 'failed' : 'succeeded'}{' '}
       {formatDistanceToNowStrict(latest.date, { addSuffix: true })}
     </Text>
   );

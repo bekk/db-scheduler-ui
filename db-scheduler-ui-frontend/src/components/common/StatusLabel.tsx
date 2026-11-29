@@ -36,11 +36,19 @@ const looks: Record<
   Idle: { bg: 'transparent', color: colors.primary['400'], dashed: true },
 };
 
-/** A compact status pill for table rows. */
-export const StatusLabel: React.FC<{ kind: StatusLabelKind }> = ({ kind }) => {
+/**
+ * A compact status pill for table rows. `count` puts a small badge on its corner, as the
+ * legacy list did for consecutive failures.
+ */
+export const StatusLabel: React.FC<{
+  kind: StatusLabelKind;
+  count?: number;
+  countTitle?: string;
+}> = ({ kind, count, countTitle }) => {
   const look = looks[kind];
   return (
     <Box
+      position="relative"
       display="inline-block"
       minW="4.75rem"
       textAlign="center"
@@ -55,6 +63,27 @@ export const StatusLabel: React.FC<{ kind: StatusLabelKind }> = ({ kind }) => {
       py={0.5}
     >
       {kind}
+      {count !== undefined && count > 0 && (
+        <Box
+          as="span"
+          position="absolute"
+          top="-0.45rem"
+          right="-0.45rem"
+          minW="1.1rem"
+          h="1.1rem"
+          px={1}
+          borderRadius="999px"
+          bgColor={colors.failed['200']}
+          color="white"
+          fontSize="10px"
+          fontWeight="semibold"
+          lineHeight="1.1rem"
+          textAlign="center"
+          title={countTitle}
+        >
+          {count}
+        </Box>
+      )}
     </Box>
   );
 };
