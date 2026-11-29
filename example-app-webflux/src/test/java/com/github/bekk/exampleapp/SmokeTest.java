@@ -7,7 +7,7 @@ import java.time.Instant;
 import no.bekk.dbscheduler.ui.controller.TaskAdminController;
 import no.bekk.dbscheduler.ui.model.ExecutionPage;
 import no.bekk.dbscheduler.ui.model.GetTasksResponse;
-import no.bekk.dbscheduler.ui.model.RerunFailedResponse;
+import no.bekk.dbscheduler.ui.model.RescheduledResponse;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -87,14 +87,28 @@ public class SmokeTest {
   }
 
   @Test
+  void testRunAllReturnsCount() {
+    // A task without executions: this checks the wiring without running the example data.
+    ResponseEntity<RescheduledResponse> result =
+        restTemplate.postForEntity(
+            baseUrl + "/db-scheduler-api/tasks/runAll?taskName=no-such-task",
+            null,
+            RescheduledResponse.class);
+
+    assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(result.getBody()).isNotNull();
+    assertThat(result.getBody().rescheduled()).isZero();
+  }
+
+  @Test
   void testRerunFailedReturnsCount() {
-    ResponseEntity<RerunFailedResponse> result =
+    ResponseEntity<RescheduledResponse> result =
         restTemplate.postForEntity(
             baseUrl
                 + "/db-scheduler-api/tasks/rerunFailed?taskName=%s&cutoff=%s"
                     .formatted(SEND_WELCOME_EMAIL.getTaskName(), Instant.now()),
             null,
-            RerunFailedResponse.class);
+            RescheduledResponse.class);
 
     assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(result.getBody()).isNotNull();

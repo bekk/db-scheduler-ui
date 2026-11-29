@@ -22,37 +22,14 @@ export type StatusLabelKind =
   | 'Scheduled'
   | 'Idle';
 
-// The legacy Scheduled page's status colours, so the two views read alike.
-const looks: Record<
-  StatusLabelKind,
-  { border: string; bg: string; color: string; dashed?: boolean }
-> = {
-  Failed: {
-    border: colors.failed['200'],
-    bg: colors.failed['100'],
-    color: colors.failed['200'],
-  },
-  Failing: {
-    border: colors.failed['200'],
-    bg: colors.failed['100'],
-    color: colors.failed['200'],
-  },
-  Running: {
-    border: colors.running['100'],
-    bg: colors.running['100'],
-    color: colors.primary['900'],
-  },
-  Scheduled: {
-    border: colors.primary['300'],
-    bg: colors.primary['200'],
-    color: colors.primary['900'],
-  },
-  Idle: {
-    border: colors.primary['300'],
-    bg: colors.primary['100'],
-    color: colors.primary['400'],
-    dashed: true,
-  },
+// Soft tints rather than the legacy page's bordered boxes, so the label informs without
+// dominating the row.
+const looks: Record<StatusLabelKind, { bg: string; color: string }> = {
+  Failed: { bg: '#fbeaea', color: colors.failed['200'] },
+  Failing: { bg: '#fbeaea', color: colors.failed['200'] },
+  Running: { bg: '#eaeefc', color: colors.running['400'] },
+  Scheduled: { bg: colors.primary['200'], color: colors.primary['500'] },
+  Idle: { bg: 'transparent', color: colors.primary['400'] },
 };
 
 /** A compact status pill for table rows. */
@@ -61,17 +38,14 @@ export const StatusLabel: React.FC<{ kind: StatusLabelKind }> = ({ kind }) => {
   return (
     <Box
       display="inline-block"
-      minW="5.75rem"
+      minW="4.75rem"
       textAlign="center"
-      fontSize="sm"
-      fontWeight="semibold"
-      borderRadius="4px"
-      border="1px"
-      borderStyle={look.dashed ? 'dashed' : 'solid'}
-      borderColor={look.border}
+      fontSize="xs"
+      fontWeight="medium"
+      borderRadius="999px"
       bgColor={look.bg}
       color={look.color}
-      px={2}
+      px={2.5}
       py={0.5}
     >
       {kind}

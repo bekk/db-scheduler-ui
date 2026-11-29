@@ -35,7 +35,7 @@ import no.bekk.dbscheduler.ui.controller.SpaFallbackMvc;
 import no.bekk.dbscheduler.ui.controller.TaskAdminController;
 import no.bekk.dbscheduler.ui.controller.TaskController;
 import no.bekk.dbscheduler.ui.service.ExecutionPager;
-import no.bekk.dbscheduler.ui.service.FailedRerunner;
+import no.bekk.dbscheduler.ui.service.GroupRescheduler;
 import no.bekk.dbscheduler.ui.service.InstanceLogRepository;
 import no.bekk.dbscheduler.ui.service.InstanceService;
 import no.bekk.dbscheduler.ui.service.LogLogic;
@@ -168,15 +168,15 @@ public class UiApiAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   @ConditionalOnExpression(OVERVIEW_AND_WRITABLE)
-  FailedRerunner failedRerunner(Scheduler scheduler) {
-    return new FailedRerunner(scheduler, Clock.systemUTC(), FailedRerunner.DEFAULT_BATCH_SIZE);
+  GroupRescheduler groupRescheduler(Scheduler scheduler) {
+    return new GroupRescheduler(scheduler, Clock.systemUTC(), GroupRescheduler.DEFAULT_BATCH_SIZE);
   }
 
   @Bean
   @ConditionalOnMissingBean
   @ConditionalOnExpression(OVERVIEW_AND_WRITABLE)
-  ExecutionAdminController executionAdminController(FailedRerunner failedRerunner) {
-    return new ExecutionAdminController(failedRerunner);
+  ExecutionAdminController executionAdminController(GroupRescheduler groupRescheduler) {
+    return new ExecutionAdminController(groupRescheduler);
   }
 
   @Bean

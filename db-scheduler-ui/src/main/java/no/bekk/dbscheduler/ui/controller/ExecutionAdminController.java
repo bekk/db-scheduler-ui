@@ -14,8 +14,8 @@
 package no.bekk.dbscheduler.ui.controller;
 
 import java.time.Instant;
-import no.bekk.dbscheduler.ui.model.RerunFailedResponse;
-import no.bekk.dbscheduler.ui.service.FailedRerunner;
+import no.bekk.dbscheduler.ui.model.RescheduledResponse;
+import no.bekk.dbscheduler.ui.service.GroupRescheduler;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,10 +28,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/db-scheduler-api/tasks")
 public class ExecutionAdminController {
 
-  private final FailedRerunner failedRerunner;
+  private final GroupRescheduler groupRescheduler;
 
-  public ExecutionAdminController(FailedRerunner failedRerunner) {
-    this.failedRerunner = failedRerunner;
+  public ExecutionAdminController(GroupRescheduler groupRescheduler) {
+    this.groupRescheduler = groupRescheduler;
   }
 
   /**
@@ -39,8 +39,14 @@ public class ExecutionAdminController {
    *     moment the user confirmed
    */
   @PostMapping("/rerunFailed")
-  public RerunFailedResponse rerunFailed(
+  public RescheduledResponse rerunFailed(
       @RequestParam String taskName, @RequestParam Instant cutoff) {
-    return new RerunFailedResponse(failedRerunner.rerunFailed(taskName, cutoff));
+    return new RescheduledResponse(groupRescheduler.rerunFailed(taskName, cutoff));
+  }
+
+  /** Runs every execution of the task that is not running now. */
+  @PostMapping("/runAll")
+  public RescheduledResponse runAll(@RequestParam String taskName) {
+    return new RescheduledResponse(groupRescheduler.runAllNow(taskName));
   }
 }

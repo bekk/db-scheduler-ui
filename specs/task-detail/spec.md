@@ -143,7 +143,7 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
 
 ### List
 
-- **Layout:** content capped at ~78rem so the columns stay together on wide screens. Rows are cards tinted by status with the Overview's row colours (failing red, running blue). One toolbar row holds go-to-instance, the Start-from control and, on the right, Rerun all failed.
+- **Layout:** content capped at ~78rem so the columns stay together on wide screens. The list is one bordered table with rule-divided rows and a light status label per row (the Overview uses the same labels); run times are plain text. One toolbar row holds go-to-instance, the Start-from control and, on the right, Group actions.
 - **Time sections:** rows sit under headings computed from the loaded rows: one Running now and one Overdue section first (running rows usually have a past execution time, so in time order they sit among the overdue ones), then Next hour, Later today, Tomorrow and one per later day.
 - **Columns:** instance id · status (All tab only; elsewhere it repeats the tab) · next run (labelled **Retry** on the Failing tab) · last run · consecutive failures.
   - *Instance id:* full, monospace, wraps rather than being cut. Below it is a **one-line muted
@@ -185,10 +185,28 @@ section is **not** part of this spec; decide that once the page is in use.
 
 ## Actions
 
-### Rerun all failed (task level)
+### Group actions (task level)
 
-- Button **`Rerun all N failed…`**, where N is `counts.failing`. The label names the scope.
-  Hidden when N = 0 and when `read-only=true`.
+A **`Group actions ▾`** menu at the right of the toolbar, hidden when `read-only=true`. Each item
+names its scope and count, opens a confirmation, and acts on every matching instance of the task,
+not only the loaded rows. An item with nothing to act on stays visible but disabled. More can
+join later (e.g. delete all).
+
+- **`Run all N now…`**, where N is the instances not running. Moves them all to now
+  (`POST /tasks/runAll`).
+- **`Rerun all N failed…`**, below.
+
+### Instance actions
+
+In the expanded details: **Rerun now**, **Change time…** (a popover with the browser's
+date-time field to the second, prefilled with the current execution time; it goes through the
+existing `POST /tasks/rerun` with `scheduleTime`, as the Scheduled page's "Update execution
+time" did) and **Delete**.
+
+### Rerun all failed
+
+- Menu item **`Rerun all N failed…`**, where N is `counts.failing`. The label names the scope.
+  Disabled when N = 0.
 - The confirm dialog says it targets **every failing instance of the task, not only the loaded
   rows**, and that a rerun **resets each instance's failure count and last-failure time**.
 - **No eternal loop.** The client sends the moment the dialog was confirmed as `cutoff`. The
@@ -240,6 +258,16 @@ ExecutionRow {
 - `limit` is clamped server-side (≤ 200).
 - `status` derivation and the `showTaskData` rule reuse `InstanceService`'s logic. Share it,
   don't copy it.
+
+### `POST /db-scheduler-api/tasks/runAll`
+
+```
+?taskName=<required>   →   { rescheduled: int }
+```
+
+Same walk as `rerunFailed` (both in `GroupRescheduler`), over `withPicked(false)` and with no
+cutoff: every execution not running is moved to now through `tryReschedule`. Absent under
+`read-only=true`.
 
 ### `POST /db-scheduler-api/tasks/rerunFailed`
 

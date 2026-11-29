@@ -23,7 +23,7 @@ import { ExecutionRow } from 'src/models/ExecutionPage';
 import { InstanceStatus } from 'src/models/InstanceDetail';
 import colors from 'src/styles/colors';
 import { dateFormatText } from 'src/utils/dateFormatText';
-import { isOverdue, overdueColor } from 'src/utils/overdue';
+import { overdueColor } from 'src/utils/overdue';
 import { timeSections } from 'src/utils/timeSections';
 
 const statusLabel: Record<InstanceStatus, StatusLabelKind> = {
@@ -300,13 +300,12 @@ const NextRun: React.FC<{ row: ExecutionRow }> = ({ row }) => {
   }
   const date = new Date(row.executionTime);
   const distance = formatDistanceToNowStrict(date);
-  const overdue = isOverdue(row.executionTime, false);
+  // Plain text: the Overdue section heading already marks rows that are late.
   return (
     <Text
       fontSize="sm"
       title={dateFormatText(date)}
-      color={overdue ? overdueColor : colors.primary['500']}
-      fontWeight={overdue ? 'semibold' : 'normal'}
+      color={colors.primary['500']}
     >
       {isBefore(date, new Date()) ? `due ${distance} ago` : `in ${distance}`}
     </Text>
@@ -335,7 +334,6 @@ const LastRun: React.FC<{ row: ExecutionRow }> = ({ row }) => {
       fontSize="sm"
       title={dateFormatText(latest.date)}
       color={latest.failed ? colors.failed['200'] : colors.success['200']}
-      fontWeight={latest.failed ? 'semibold' : 'normal'}
     >
       {latest.failed ? '✕ failed' : '✓ succeeded'}{' '}
       {formatDistanceToNowStrict(latest.date, { addSuffix: true })}

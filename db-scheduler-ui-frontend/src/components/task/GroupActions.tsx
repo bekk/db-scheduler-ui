@@ -28,7 +28,20 @@ import {
 import { ChevronDownIcon } from '@chakra-ui/icons';
 import { useRef, useState } from 'react';
 import { rerunFailed } from 'src/services/rerunFailed';
+import { runAll } from 'src/services/runAll';
 import { getReadonly } from 'src/utils/config';
+
+interface GroupAction {
+  menuText: string;
+  /** Shown greyed out with this text when there is nothing to act on. */
+  emptyText: string;
+  count: number;
+  title: string;
+  body: string;
+  confirm: string;
+  color: 'red' | 'blue';
+  call: () => Promise<{ rescheduled: number }>;
+}
 
 /**
  * Actions on all of a task's instances, not only the loaded ones, each behind a confirmation.
@@ -37,9 +50,11 @@ import { getReadonly } from 'src/utils/config';
 export const GroupActions: React.FC<{
   taskName: string;
   failing: number;
+  /** Instances not running now: what "run all" would move. */
+  runnable: number;
   onDone: () => void;
-}> = ({ taskName, failing, onDone }) => {
-  const [confirming, setConfirming] = useState(false);
+}> = ({ taskName, failing, runnable, onDone }) => {
+  const [confirming, setConfirming] = useState<GroupAction | null>(null);
   const [busy, setBusy] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const toast = useToast();
@@ -48,11 +63,35 @@ export const GroupActions: React.FC<{
     return null;
   }
 
-  const run = async () => {
-    setConfirming(false);
+  const actions: GroupAction[] = [
+    {
+      menuText: `Rerun all ${failing.toLocaleString()} failed…`,
+      emptyText: 'Rerun all failed (none failing)',
+      count: failing,
+      title: 'Rerun failed instances',
+      body: `Rerun all ${failing.toLocaleString()} failing instances of ${taskName}, not only the ones loaded. This resets their failure counts and last-failure times.`,
+      confirm: 'Rerun',
+      color: 'red',
+      // The confirming moment, so instances that fail again after it are not rerun twice.
+      call: () => rerunFailed(taskName, new Date()),
+    },
+    {
+      menuText: `Run all ${runnable.toLocaleString()} now…`,
+      emptyText: 'Run all now (nothing waiting)',
+      count: runnable,
+      title: 'Run all instances now',
+      body: `Move all ${runnable.toLocaleString()} instances of ${taskName} that are not running to now, not only the ones loaded, so they run as soon as the scheduler picks them up.`,
+      confirm: 'Run all',
+      color: 'blue',
+      call: () => runAll(taskName),
+    },
+  ];
+
+  const run = async (action: GroupAction) => {
+    setConfirming(null);
     setBusy(true);
     try {
-      const { rescheduled } = await rerunFailed(taskName, new Date());
+      const { rescheduled } = await action.call();
       toast({
         title: `Rescheduled ${rescheduled} instance${
           rescheduled === 1 ? '' : 's'
@@ -63,7 +102,7 @@ export const GroupActions: React.FC<{
       onDone();
     } catch (error) {
       toast({
-        title: error instanceof Error ? error.message : 'Rerun failed',
+        title: error instanceof Error ? error.message : 'Action failed',
         status: 'error',
         duration: 5000,
       });
@@ -86,38 +125,43 @@ export const GroupActions: React.FC<{
           Group actions
         </MenuButton>
         <MenuList fontSize="sm">
-          <MenuItem
-            isDisabled={failing === 0}
-            color={failing > 0 ? 'red.600' : undefined}
-            onClick={() => setConfirming(true)}
-          >
-            {failing > 0
-              ? `Rerun all ${failing.toLocaleString()} failed…`
-              : 'Rerun all failed (none failing)'}
-          </MenuItem>
+          {actions.map((action) => (
+            <MenuItem
+              key={action.title}
+              isDisabled={action.count === 0}
+              color={
+                action.count > 0 && action.color === 'red'
+                  ? 'red.600'
+                  : undefined
+              }
+              onClick={() => setConfirming(action)}
+            >
+              {action.count > 0 ? action.menuText : action.emptyText}
+            </MenuItem>
+          ))}
         </MenuList>
       </Menu>
       <AlertDialog
-        isOpen={confirming}
+        isOpen={!!confirming}
         leastDestructiveRef={cancelRef}
-        onClose={() => setConfirming(false)}
+        onClose={() => setConfirming(null)}
       >
         <AlertDialogOverlay>
           <AlertDialogContent>
             <AlertDialogHeader fontSize="lg" fontWeight="bold">
-              Rerun failed instances
+              {confirming?.title}
             </AlertDialogHeader>
-            <AlertDialogBody>
-              Rerun all {failing.toLocaleString()} failing instances of{' '}
-              {taskName}, not only the ones loaded. This resets their failure
-              counts and last-failure times.
-            </AlertDialogBody>
+            <AlertDialogBody>{confirming?.body}</AlertDialogBody>
             <AlertDialogFooter>
-              <Button ref={cancelRef} onClick={() => setConfirming(false)}>
+              <Button ref={cancelRef} onClick={() => setConfirming(null)}>
                 Cancel
               </Button>
-              <Button colorScheme="red" ml={3} onClick={() => void run()}>
-                Rerun
+              <Button
+                colorScheme={confirming?.color}
+                ml={3}
+                onClick={() => confirming && void run(confirming)}
+              >
+                {confirming?.confirm}
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>

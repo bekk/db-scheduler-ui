@@ -21,9 +21,15 @@ import {
   Box,
   Button,
   HStack,
+  Input,
   Link,
+  Popover,
+  PopoverBody,
+  PopoverContent,
+  PopoverTrigger,
   SimpleGrid,
   Text,
+  useDisclosure,
   useToast,
 } from '@chakra-ui/react';
 import { useRef, useState } from 'react';
@@ -37,7 +43,7 @@ import runTask from 'src/services/runTask';
 import colors from 'src/styles/colors';
 import { dateFormatText } from 'src/utils/dateFormatText';
 import { getReadonly } from 'src/utils/config';
-import { formatDistanceToNowStrict } from 'date-fns';
+import { format, formatDistanceToNowStrict } from 'date-fns';
 
 type DetailStatus = ReturnType<typeof useInstanceDetail>['status'];
 
@@ -396,6 +402,17 @@ const Actions: React.FC<{
       >
         Rerun now
       </Button>
+      <RescheduleButton
+        instance={instance}
+        isDisabled={busy || instance.picked}
+        onSet={(at) =>
+          act(
+            () => runTask(instance.id, instance.taskName, at),
+            'Execution time updated',
+            onDone,
+          )
+        }
+      />
       <Button
         size="sm"
         colorScheme="red"
@@ -457,6 +474,67 @@ const Actions: React.FC<{
         </AlertDialogOverlay>
       </AlertDialog>
     </HStack>
+  );
+};
+
+// datetime-local works in local time without a zone, to the second.
+const toInputValue = (iso: string | null) =>
+  iso ? format(new Date(iso), "yyyy-MM-dd'T'HH:mm:ss") : '';
+
+/** Moves the execution to a chosen time, through the same endpoint as Rerun now. */
+const RescheduleButton: React.FC<{
+  instance: InstanceDetail;
+  isDisabled: boolean;
+  onSet: (at: Date) => void;
+}> = ({ instance, isDisabled, onSet }) => {
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  const [draft, setDraft] = useState('');
+  return (
+    <Popover
+      isOpen={isOpen}
+      onOpen={() => {
+        setDraft(toInputValue(instance.executionTime));
+        onOpen();
+      }}
+      onClose={onClose}
+      placement="top-start"
+    >
+      <PopoverTrigger>
+        <Button size="sm" variant="outline" isDisabled={isDisabled}>
+          Change time…
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent width="22rem">
+        <PopoverBody>
+          <Text fontSize="xs" color={colors.primary['400']} mb={2}>
+            New execution time
+          </Text>
+          <HStack
+            as="form"
+            spacing={2}
+            onSubmit={(e: React.FormEvent) => {
+              e.preventDefault();
+              if (draft) {
+                onClose();
+                onSet(new Date(draft));
+              }
+            }}
+          >
+            <Input
+              type="datetime-local"
+              step={1}
+              size="sm"
+              value={draft}
+              aria-label="New execution time"
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <Button size="sm" type="submit" colorScheme="blue">
+              Set
+            </Button>
+          </HStack>
+        </PopoverBody>
+      </PopoverContent>
+    </Popover>
   );
 };
 

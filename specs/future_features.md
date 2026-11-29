@@ -145,8 +145,6 @@ Found reviewing the task-detail branch; none blocks it.
 - **Auto-refresh refetches every loaded page.** Refetch only the first page (`refetchPage`).
 - **The drawer's "Open task page" link drops the Overview's filters** from the breadcrumb.
 - **Go-to-instance trims spaces**, so ids with leading or trailing spaces can't be opened.
-- **`FailedRerunner`'s `alreadyRerun` check is likely dead**: a rerun resets the failure count, so
-  the row already leaves the failing filter. Confirm, then remove it or fix its comment.
 - **Rerun all failed overwrites a reschedule made in the meantime.** `tryReschedule` skips only
   missing or picked rows; it has no expected execution time or version. An instance someone
   rescheduled between the batch read and the rerun is moved to now. Closing this needs a
@@ -159,12 +157,6 @@ Found reviewing the task-detail branch; none blocks it.
 - **The drawer's › stops at the last loaded row.** It could load the next page and carry on.
 - **Failing rows don't show their error.** A one-line last-exception message per row would save
   opening each one; needs the message in `ExecutionRow`.
-
-## Reschedule has no backend
-
-`TaskAdminController` has rerun / rerunGroup / delete and nothing else, so the instance panel
-ships without a Reschedule action. Reviving it needs `POST /tasks/reschedule` over
-`SchedulerClient.reschedule`, plus a time picker in the panel.
 
 ## Retire the legacy task and log endpoints
 

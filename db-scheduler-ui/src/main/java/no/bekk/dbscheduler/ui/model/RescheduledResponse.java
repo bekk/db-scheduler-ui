@@ -13,4 +13,4 @@
  */
 package no.bekk.dbscheduler.ui.model;
 
-public record RerunFailedResponse(int rescheduled) {}
+public record RescheduledResponse(int rescheduled) {}

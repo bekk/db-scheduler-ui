@@ -42,7 +42,6 @@ import {
 import colors from 'src/styles/colors';
 import { useAutoRefresh } from 'src/hooks/useAutoRefresh';
 import { useOverviewFilters } from 'src/hooks/useOverviewFilters';
-import { overdueColor } from 'src/utils/overdue';
 import { applyOverviewFilters } from 'src/utils/overviewFilters';
 import { summarizeOverview } from 'src/utils/overviewSummary';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -50,7 +49,6 @@ import {
   absoluteTitle,
   lastRunText,
   nextRunText,
-  overdue,
   subLine,
 } from 'src/utils/overviewWording';
 
@@ -221,10 +219,7 @@ const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
         <HStack spacing={2}>
           <Text
             title={absoluteTitle(task.nextExecutionTime)}
-            color={overdue(task) ? overdueColor : colors.primary['500']}
-            fontWeight={
-              overdue(task) || task.counts.running > 0 ? 'semibold' : 'normal'
-            }
+            color={colors.primary['500']}
           >
             {nextRunText(task)}
           </Text>

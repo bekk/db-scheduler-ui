@@ -19,7 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-class FailedRerunnerTest {
+class GroupReschedulerTest {
 
   private static final Instant NOW = Instant.parse("2026-11-21T10:00:00Z");
   private static final Instant CUTOFF = NOW;
@@ -135,6 +135,32 @@ class FailedRerunnerTest {
     assertThat(executionTime("a")).isEqualTo(NOW.minus(Duration.ofHours(2)));
   }
 
+  @Test
+  void runAll_movesEveryUnpickedExecutionToNow() {
+    schedule("past", NOW.minus(Duration.ofHours(1)));
+    schedule("future", NOW.plus(Duration.ofDays(2)));
+    failing("failing", NOW.plus(Duration.ofMinutes(30)));
+    schedule("picked", NOW.plus(Duration.ofHours(1)));
+    ScheduledTasksTable.markPicked(dataSource, TASK, "picked");
+
+    assertThat(rerunner(client, 3).runAllNow(TASK)).isEqualTo(3);
+    assertThat(executionTime("past")).isEqualTo(NOW);
+    assertThat(executionTime("future")).isEqualTo(NOW);
+    assertThat(executionTime("failing")).isEqualTo(NOW);
+    assertThat(executionTime("picked")).isEqualTo(NOW.plus(Duration.ofHours(1)));
+  }
+
+  @Test
+  void runAll_manyAcrossBatches_eachCountedOnce() {
+    // Overdue rows move forward to now and are met again further along the walk.
+    for (int i = 0; i < 8; i++) {
+      schedule("past-" + i, NOW.minus(Duration.ofMinutes(10 + i)));
+      schedule("future-" + i, NOW.plus(Duration.ofMinutes(10 + i)));
+    }
+
+    assertThat(rerunner(client, 3).runAllNow(TASK)).isEqualTo(16);
+  }
+
   private void schedule(String id, Instant time) {
     client.scheduleIfNotExists(invoice.instance(id), time);
   }
@@ -164,7 +190,7 @@ class FailedRerunnerTest {
         .toInstant();
   }
 
-  private static FailedRerunner rerunner(SchedulerClient client, int batchSize) {
-    return new FailedRerunner(client, Clock.fixed(NOW, ZoneOffset.UTC), batchSize);
+  private static GroupRescheduler rerunner(SchedulerClient client, int batchSize) {
+    return new GroupRescheduler(client, Clock.fixed(NOW, ZoneOffset.UTC), batchSize);
   }
 }

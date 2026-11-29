@@ -155,10 +155,15 @@ export const TaskPage: React.FC = () => {
       } else {
         setSoleCollapsed(true);
       }
-    } else if (params.instance) {
-      params.stepInstance(id);
     } else {
-      params.openInstance(id);
+      // Load the details before opening, so the row slides open to its full height in one go
+      // instead of stopping at the loading line and then jumping.
+      const open = params.instance ? params.stepInstance : params.openInstance;
+      void queryClient
+        .prefetchQuery([INSTANCE_QUERY_KEY, taskName, id], () =>
+          getInstanceDetail(taskName, id),
+        )
+        .then(() => open(id));
     }
   };
 
@@ -250,6 +255,7 @@ export const TaskPage: React.FC = () => {
             <GroupActions
               taskName={taskName}
               failing={task.counts.failing}
+              runnable={task.instanceCount - task.counts.running}
               onDone={refresh}
             />
           </Flex>

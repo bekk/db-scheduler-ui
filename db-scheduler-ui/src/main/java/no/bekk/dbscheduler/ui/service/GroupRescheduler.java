@@ -20,15 +20,16 @@ import com.github.kagkarlsson.scheduler.SchedulerClient;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
- * Reruns a task's failing executions, batch by batch, without loading them all.
+ * Reschedules many of a task's executions to now, batch by batch, without loading them all.
+ * Executions picked or removed in the meantime are skipped.
  *
- * <p>Only executions whose last failure is before the cutoff are touched. An execution this rerun
- * fails again gets a later last failure, so one call never reruns the same execution twice; nor
- * does it count one twice when the rerun moves it further along the walk.
+ * <p>Rescheduling moves an execution to now, which can be further along the walk; it is recognised
+ * there by its new execution time and not counted twice.
  */
-public class FailedRerunner {
+public class GroupRescheduler {
 
   public static final int DEFAULT_BATCH_SIZE = 500;
 
@@ -36,42 +37,59 @@ public class FailedRerunner {
   private final Clock clock;
   private final int batchSize;
 
-  public FailedRerunner(SchedulerClient scheduler, Clock clock, int batchSize) {
+  public GroupRescheduler(SchedulerClient scheduler, Clock clock, int batchSize) {
     this.scheduler = scheduler;
     this.clock = clock;
     this.batchSize = batchSize;
   }
 
   /**
-   * @return how many executions were rescheduled; executions picked or removed in the meantime are
-   *     skipped
+   * Reruns failing executions whose last failure is before the cutoff. An execution that fails
+   * again gets a later last failure, so one call never reruns it twice.
+   *
+   * @return how many executions were rescheduled
    */
   public int rerunFailed(String taskName, Instant requestedCutoff) {
     Instant rerunAt = clock.instant();
     // The cutoff comes from the client's clock; never let it reach past this server's now, or a
     // fast client clock would let one call rerun an execution that failed again meanwhile.
     Instant cutoff = requestedCutoff.isAfter(rerunAt) ? rerunAt : requestedCutoff;
+    return rescheduleAll(
+        taskName,
+        ScheduledExecutionsFilter.all().withPicked(false).withFailing(true),
+        rerunAt,
+        execution ->
+            execution.getLastFailure() != null && execution.getLastFailure().isBefore(cutoff));
+  }
+
+  /**
+   * Runs every execution of the task that is not running now.
+   *
+   * @return how many executions were rescheduled
+   */
+  public int runAllNow(String taskName) {
+    return rescheduleAll(
+        taskName, ScheduledExecutionsFilter.all().withPicked(false), clock.instant(), e -> true);
+  }
+
+  private int rescheduleAll(
+      String taskName,
+      ScheduledExecutionsFilter filter,
+      Instant runAt,
+      Predicate<ScheduledExecution<Object>> eligible) {
     ExecutionTimeAndId after = ExecutionPager.START;
     int rescheduled = 0;
 
     while (true) {
       List<ScheduledExecution<Object>> batch =
           scheduler.getScheduledExecutionsForTask(
-              taskName,
-              Object.class,
-              ScheduledExecutionsFilter.all()
-                  .withPicked(false)
-                  .withFailing(true)
-                  .after(after)
-                  .limit(batchSize));
+              taskName, Object.class, filter.after(after).limit(batchSize));
       for (ScheduledExecution<Object> execution : batch) {
-        boolean failedBeforeCutoff =
-            execution.getLastFailure() != null && execution.getLastFailure().isBefore(cutoff);
         // Moved here by this call already, and reached again further along the walk.
-        boolean alreadyRerun = execution.getExecutionTime().equals(rerunAt);
-        if (failedBeforeCutoff
-            && !alreadyRerun
-            && scheduler.tryReschedule(execution.getTaskInstance(), rerunAt)) {
+        boolean alreadyMoved = execution.getExecutionTime().equals(runAt);
+        if (!alreadyMoved
+            && eligible.test(execution)
+            && scheduler.tryReschedule(execution.getTaskInstance(), runAt)) {
           rescheduled++;
         }
       }

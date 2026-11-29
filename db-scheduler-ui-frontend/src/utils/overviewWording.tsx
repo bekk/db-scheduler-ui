@@ -130,7 +130,6 @@ export function lastRunText(task: OverviewTask) {
     <Text
       title={dateFormatText(date)}
       color={lastWasFailure ? colors.failed['200'] : colors.success['200']}
-      fontWeight={lastWasFailure ? 'semibold' : 'normal'}
     >
       {lastWasFailure ? 'last failure' : 'last success'}{' '}
       {formatDistanceToNowStrict(date, { addSuffix: true })}
