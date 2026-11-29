@@ -132,10 +132,11 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
 | Failing   | not running, `consecutiveFailures > 0`                | `withPicked(false).withFailing(true)`         | `counts.failing`|
 | Running   | picked                                                | `withPicked(true)`                            | `counts.running`|
 | Overdue   | not running, execution time in the past               | `withPicked(false)` + `before(now)` + lower bound (see *Backend*) | none (see *db-scheduler version*) |
-| Scheduled | not running, not failing                              | `withPicked(false).withFailing(false)`        | `counts.scheduled` |
 
-- Overdue **overlaps** Failing (a failed instance whose retry is due) and Scheduled. That is
-  intended: it answers "what should have run by now", not a partition.
+- Overdue **overlaps** Failing (a failed instance whose retry is due). That is intended: it
+  answers "what should have run by now", not a partition.
+- There is no **Scheduled** tab: scheduled is the normal state and mostly equals All. The
+  server still accepts `status=scheduled`; the page drops it from the URL like any unknown value.
 - **Default tab** when `status` is absent: **Failing** if the task has failing instances,
   otherwise **All**. The default is not written into the URL. The list waits for the summary
   before its first fetch, so it does not load All and then jump to Failing.
@@ -145,7 +146,7 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
 
 - **Layout:** content capped at ~78rem so the columns stay together on wide screens. The list is one bordered table with rule-divided rows and a light status label per row (the Overview uses the same labels); run times are plain text. One toolbar row holds go-to-instance, the Start-from control and, on the right, Group actions.
 - **Time sections:** rows sit under headings computed from the loaded rows: one Running now and one Overdue section first (running rows usually have a past execution time, so in time order they sit among the overdue ones), then Next hour, Later today, Tomorrow and one per later day.
-- **Columns:** instance id · status (All tab only; elsewhere it repeats the tab) · next run (labelled **Retry** on the Failing tab) · last run · consecutive failures.
+- **Columns:** instance id · status · next run · last run · consecutive failures — the same on every tab. Every row has a status label.
   - *Instance id:* full, monospace, wraps rather than being cut. Below it is a **one-line muted
     task-data preview**, only when task data is shown (`db-scheduler-ui.task-data`) and non-null.
     The server truncates it (≈100 chars of compact JSON); the full payload is in the expanded details.

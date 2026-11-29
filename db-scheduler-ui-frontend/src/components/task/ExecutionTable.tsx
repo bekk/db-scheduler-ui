@@ -36,10 +36,6 @@ interface ExecutionTableProps {
   rows: ExecutionRow[];
   selected: string | null;
   onSelect: (id: string) => void;
-  /** Every row has the same status, so the column would only repeat the tab. */
-  hideStatus: boolean;
-  /** Failing rows wait for a retry; label the time column for what it is. */
-  nextRunLabel: string;
   /** The expanded row's details. */
   renderDetails: (id: string) => React.ReactNode;
 }
@@ -51,13 +47,9 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
   rows,
   selected,
   onSelect,
-  hideStatus,
-  nextRunLabel,
   renderDetails,
 }) => {
-  const columns = hideStatus
-    ? 'minmax(16rem, 2.4fr) 1.2fr 1.3fr 4.5rem 6rem'
-    : 'minmax(16rem, 2.4fr) 7rem 1.2fr 1.3fr 4.5rem 6rem';
+  const columns = 'minmax(16rem, 2.4fr) 7rem 1.2fr 1.3fr 4.5rem 6rem';
   const sections = timeSections(rows, new Date());
 
   // Bring a newly expanded row into view; its details push the rows below it down.
@@ -93,8 +85,8 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
         color={colors.primary['400']}
       >
         <Text>Instance</Text>
-        {!hideStatus && <Text>Status</Text>}
-        <Text>{nextRunLabel}</Text>
+        <Text>Status</Text>
+        <Text>Next run</Text>
         <Text>Last run</Text>
         <Text textAlign="right">Fails</Text>
         <span />
@@ -162,11 +154,9 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
                       <DataPreview preview={row.taskDataPreview} />
                     )}
                   </Box>
-                  {!hideStatus && (
-                    <Box>
-                      <StatusLabel kind={statusLabel[row.status]} />
-                    </Box>
-                  )}
+                  <Box>
+                    <StatusLabel kind={statusLabel[row.status]} />
+                  </Box>
                   <NextRun row={row} />
                   <LastRun row={row} />
                   <Text

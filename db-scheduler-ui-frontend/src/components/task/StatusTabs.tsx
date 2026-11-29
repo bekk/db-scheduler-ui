@@ -25,7 +25,6 @@ const labels: Record<ExecutionStatusFilter, string> = {
   failing: 'Failing',
   running: 'Running',
   overdue: 'Overdue',
-  scheduled: 'Scheduled',
 };
 
 const tones: Record<ExecutionStatusFilter, string> = {
@@ -33,7 +32,6 @@ const tones: Record<ExecutionStatusFilter, string> = {
   failing: colors.failed['200'],
   running: colors.running['300'],
   overdue: overdueColor,
-  scheduled: colors.primary['600'],
 };
 
 // Overdue has no count: the task summary does not carry one.
@@ -48,8 +46,6 @@ function count(
       return task.counts.failing;
     case 'running':
       return task.counts.running;
-    case 'scheduled':
-      return task.counts.scheduled;
     default:
       return null;
   }

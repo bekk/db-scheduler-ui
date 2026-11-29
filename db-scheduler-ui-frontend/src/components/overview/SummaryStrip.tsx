@@ -48,12 +48,6 @@ const filterCards: FilterCard[] = [
     tone: colors.running['300'],
     hint: 'Show only tasks running right now',
   },
-  {
-    key: 'scheduled',
-    label: 'Scheduled',
-    tone: colors.primary['600'],
-    hint: 'Show only tasks with queued work',
-  },
 ];
 
 /**

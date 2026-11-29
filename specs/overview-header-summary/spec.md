@@ -13,10 +13,10 @@ The header sits between the `All tasks` H1 and the column headers / sections:
 
 ```
 All tasks                                                       ← H1
-┌─────────┬──────────────────┬───────────┬──────────────┬───────────────────────┐
-│ N tasks │ N failing        │ N running │ N scheduled  │ last hour  N ok · M fail │  ← summary strip
-│         │ · M instances    │           │              │ (only if history=true)   │
-└─────────┴──────────────────┴───────────┴──────────────┴───────────────────────┘
+┌─────────┬──────────────────┬───────────┬───────────────────────┐
+│ N tasks │ N failing        │ N running │ last hour  N ok · M fail │  ← summary strip
+│         │ · M instances    │           │ (only if history=true)   │
+└─────────┴──────────────────┴───────────┴───────────────────────┘
 [ Has failures ] [ Running now ] [ Recurring only ]   Showing X of Y · Clear       ← filter chips
 TASK                  NEXT RUN     LAST RUN                     ← column headers
 RECURRING · 5
@@ -38,13 +38,13 @@ only signal — a11y, matching the table spec).
 | **Tasks**      | count of distinct task names (incl. dormant)                                  | task            | neutral               |
 | **Failing**    | tasks with ≥1 failing instance; sub `· M instances` = total failing instances | task + instance | red (muted when 0)    |
 | **Running**    | total running (picked) instances                                              | instance        | blue (muted when 0)   |
-| **Scheduled**  | total scheduled instances                                                     | instance        | neutral               |
 | **Throughput** | `last hour  N ok · M failed`                                                  | instance        | ok green / failed red |
 
 Why the mixed levels: an operator asks *"how many of my tasks are broken?"* (task-level
-for **Failing**) but *"how much work is queued / churning?"* (instance-level for
-**Running** / **Scheduled**). Failing therefore leads with a task count and appends the
-instance count as a sub; running/scheduled are instance totals.
+for **Failing**) but *"how much work is churning?"* (instance-level for **Running**).
+Failing therefore leads with a task count and appends the instance count as a sub; running is
+an instance total. There is no **Scheduled** stat: scheduled is the normal state, and its
+count is almost the Tasks card's instance total.
 
 - **Zero is calm, not alarming.** `0 failing` / `0 running` render in the muted color, not
   red/blue. Reserve the alert color for `> 0`.

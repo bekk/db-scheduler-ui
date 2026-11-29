@@ -18,12 +18,9 @@ import { OverviewTask, OverviewTaskCounts } from 'src/models/OverviewTask';
 export type OverviewFilterKey = keyof OverviewTaskCounts;
 
 // Canonical order: the strip renders in it and the URL encodes filters in it, so the same
-// set of filters always produces the same link.
-export const OVERVIEW_FILTER_KEYS: OverviewFilterKey[] = [
-  'failing',
-  'running',
-  'scheduled',
-];
+// set of filters always produces the same link. Scheduled is the normal state and has no
+// filter of its own.
+export const OVERVIEW_FILTER_KEYS: OverviewFilterKey[] = ['failing', 'running'];
 
 // The single definition of "this task is failing / running / scheduled". Both the strip's
 // task counts and the table's filtering go through it, so "4 failing" and 4 rows can never

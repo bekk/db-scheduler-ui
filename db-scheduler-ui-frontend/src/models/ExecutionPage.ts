@@ -13,20 +13,17 @@
  */
 import { InstanceStatus } from 'src/models/InstanceDetail';
 
-/** The tabs of the task page; the server reads them case-insensitively. */
-export type ExecutionStatusFilter =
-  | 'all'
-  | 'failing'
-  | 'running'
-  | 'overdue'
-  | 'scheduled';
+/**
+ * The tabs of the task page; the server reads them case-insensitively. Scheduled is the
+ * normal state and mostly equals All, so it has no tab.
+ */
+export type ExecutionStatusFilter = 'all' | 'failing' | 'running' | 'overdue';
 
 export const EXECUTION_STATUS_FILTERS: ExecutionStatusFilter[] = [
   'all',
   'failing',
   'running',
   'overdue',
-  'scheduled',
 ];
 
 /** One execution as the task page lists it, from `GET /tasks/executions`. */

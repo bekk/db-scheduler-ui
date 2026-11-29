@@ -73,7 +73,6 @@ const emptyText: Record<ExecutionStatusFilter, string> = {
   failing: 'No failing instances',
   running: 'No running instances',
   overdue: 'No overdue instances',
-  scheduled: 'No scheduled instances',
 };
 
 const SOLE_OPEN_DELAY_MS = 150;
@@ -321,8 +320,6 @@ export const TaskPage: React.FC = () => {
               selected={expanded}
               onSelect={toggle}
               renderDetails={details}
-              hideStatus={status !== 'all'}
-              nextRunLabel={status === 'failing' ? 'Retry' : 'Next run'}
             />
           )}
           {rows.length > 0 && !sole && (
@@ -415,8 +412,6 @@ function tabCount(
       return task.counts.failing;
     case 'running':
       return task.counts.running;
-    case 'scheduled':
-      return task.counts.scheduled;
     default:
       return null;
   }
