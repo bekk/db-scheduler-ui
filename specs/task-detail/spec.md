@@ -137,9 +137,8 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
   answers "what should have run by now", not a partition.
 - There is no **Scheduled** tab: scheduled is the normal state and mostly equals All. The
   server still accepts `status=scheduled`; the page drops it from the URL like any unknown value.
-- **Default tab** when `status` is absent: **Failing** if the task has failing instances,
-  otherwise **All**. The default is not written into the URL. The list waits for the summary
-  before its first fetch, so it does not load All and then jump to Failing.
+- **Default tab** when `status` is absent: **All**, matching the Overview row it came from.
+  The default is not written into the URL.
 - Switching tab keeps `from`; it resets the loaded pages.
 
 ### List
@@ -169,7 +168,9 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
   it and that ids must match exactly. No prefix or contains search.
 - **Expanding:** clicking a row, or its **Details ⌄** button, expands the instance's details
   under it in the same card (animated open and closed); clicking again collapses it. One row is
-  open at a time. The open row is scrolled into view.
+  open at a time. The open row is scrolled into view. A click opens at once; the details are
+  fetched when the pointer reaches the row, so they are usually loaded by then and the row
+  opens at full height. Only the sole-instance auto-open waits briefly before opening.
 - **History** (`?instance=`): opening a row pushes a history entry, so Back collapses it;
   switching to another row replaces that entry; collapsing pops it rather than pushing a new
   one, so Back afterwards leaves the page. A row open on arrival (reload, shared link)

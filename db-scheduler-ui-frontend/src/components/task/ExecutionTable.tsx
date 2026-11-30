@@ -36,6 +36,8 @@ interface ExecutionTableProps {
   rows: ExecutionRow[];
   selected: string | null;
   onSelect: (id: string) => void;
+  /** The pointer is on a row: load its details ahead of a click, so it opens at full height. */
+  onPreview: (id: string) => void;
   /** The expanded row's details. */
   renderDetails: (id: string) => React.ReactNode;
 }
@@ -47,6 +49,7 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
   rows,
   selected,
   onSelect,
+  onPreview,
   renderDetails,
 }) => {
   const columns = 'minmax(16rem, 2.4fr) 7rem 1.2fr 1.3fr 6rem';
@@ -138,6 +141,7 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
                   transition="background-color 0.12s ease"
                   _hover={{ bgColor: isSelected ? '#f3f5fd' : '#f7f8fc' }}
                   onClick={() => onSelect(row.taskInstance)}
+                  onMouseEnter={() => onPreview(row.taskInstance)}
                   title={isSelected ? 'Hide details' : 'Show details'}
                 >
                   <Box minW={0}>

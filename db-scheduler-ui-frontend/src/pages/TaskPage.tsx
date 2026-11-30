@@ -92,30 +92,10 @@ export const TaskPage: React.FC = () => {
   });
   const task = summary.data?.find((t) => t.taskName === taskName);
 
-  // Failing first when there is something failing; the choice is not written to the URL. It is
-  // settled once per task, so a refresh that changes the failing count doesn't switch tabs.
-  const [settledDefault, setSettledDefault] = useState<{
-    taskName: string;
-    status: ExecutionStatusFilter;
-  } | null>(null);
-  const computedDefault: ExecutionStatusFilter | null = task
-    ? task.counts.failing > 0
-      ? 'failing'
-      : 'all'
-    : null;
-  const defaultStatus =
-    settledDefault?.taskName === taskName ? settledDefault.status : null;
-  useEffect(() => {
-    if (!defaultStatus && computedDefault) {
-      setSettledDefault({ taskName, status: computedDefault });
-    }
-  }, [defaultStatus, computedDefault, taskName]);
-  const status: ExecutionStatusFilter =
-    params.status ?? defaultStatus ?? computedDefault ?? 'all';
+  // The Overview lists all of a task's instances, so the task page opens on All too.
+  const status: ExecutionStatusFilter = params.status ?? 'all';
 
   const executions = useTaskExecutions(taskName, status, params.from, {
-    // Waits for the summary so the default tab is settled before the first fetch.
-    enabled: !!task,
     refetchInterval,
   });
   const refreshing = executions.isFetching && !executions.isFetchingNextPage;
@@ -148,6 +128,11 @@ export const TaskPage: React.FC = () => {
     params.instance ?? (soleCollapsed || soleOpened !== sole ? null : sole);
   const expandedLoaded = rows.some((row) => row.taskInstance === expanded);
 
+  const prefetchDetails = (id: string) =>
+    queryClient.prefetchQuery([INSTANCE_QUERY_KEY, taskName, id], () =>
+      getInstanceDetail(taskName, id),
+    );
+
   const toggle = (id: string) => {
     if (id === expanded) {
       if (params.instance) {
@@ -155,15 +140,10 @@ export const TaskPage: React.FC = () => {
       } else {
         setSoleCollapsed(true);
       }
+    } else if (params.instance) {
+      params.stepInstance(id);
     } else {
-      // Load the details before opening, so the row slides open to its full height in one go
-      // instead of stopping at the loading line and then jumping.
-      const open = params.instance ? params.stepInstance : params.openInstance;
-      void queryClient
-        .prefetchQuery([INSTANCE_QUERY_KEY, taskName, id], () =>
-          getInstanceDetail(taskName, id),
-        )
-        .then(() => open(id));
+      params.openInstance(id);
     }
   };
 
@@ -319,6 +299,7 @@ export const TaskPage: React.FC = () => {
               rows={rows}
               selected={expanded}
               onSelect={toggle}
+              onPreview={(id) => void prefetchDetails(id)}
               renderDetails={details}
             />
           )}

@@ -72,7 +72,7 @@ export const OverviewPage: React.FC = () => {
   const loaded = !isLoading && !isError;
 
   return (
-    <Box>
+    <Box pb={24}>
       <Stack spacing={4} pt={10} pb={2}>
         <HStack justify="space-between" align="center">
           <Heading as="h1" size="lg" color={colors.primary['600']}>

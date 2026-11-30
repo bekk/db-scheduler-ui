@@ -19,7 +19,6 @@ import {
 } from 'src/services/getTaskExecutions';
 
 interface Options {
-  enabled: boolean;
   refetchInterval: number | false;
 }
 
@@ -28,7 +27,7 @@ export const useTaskExecutions = (
   taskName: string,
   status: ExecutionStatusFilter,
   from: string | null,
-  { enabled, refetchInterval }: Options,
+  { refetchInterval }: Options,
 ) =>
   useInfiniteQuery(
     [TASK_EXECUTIONS_QUERY_KEY, taskName, status, from],
@@ -40,7 +39,6 @@ export const useTaskExecutions = (
         from ?? undefined,
       ),
     {
-      enabled,
       refetchInterval,
       getNextPageParam: (page) => page.next ?? undefined,
     },
