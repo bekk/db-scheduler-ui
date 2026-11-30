@@ -78,6 +78,13 @@ const emptyText: Record<ExecutionStatusFilter, string> = {
 
 const SOLE_OPEN_DELAY_MS = 150;
 
+// Task names are uppercase wherever they title something, as on the Overview.
+const taskNameStyle = {
+  color: colors.primary['600'],
+  textTransform: 'uppercase' as const,
+  letterSpacing: 'wide',
+};
+
 /** One task's executions, by status. See `specs/task-detail/spec.md`. */
 export const TaskPage: React.FC = () => {
   const { taskName = '' } = useParams<{ taskName: string }>();
@@ -201,7 +208,9 @@ export const TaskPage: React.FC = () => {
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbItem isCurrentPage>
-          <Text>{taskName}</Text>
+          <Text textTransform="uppercase" letterSpacing="wide">
+            {taskName}
+          </Text>
         </BreadcrumbItem>
       </Breadcrumb>
 
@@ -211,7 +220,7 @@ export const TaskPage: React.FC = () => {
       )}
       {summary.isSuccess && !task && (
         <Stack spacing={2} pt={4}>
-          <Heading as="h1" size="lg" color={colors.primary['600']}>
+          <Heading as="h1" size="lg" {...taskNameStyle}>
             {taskName}
           </Heading>
           <Text color={colors.primary['400']}>
@@ -385,7 +394,7 @@ const Header: React.FC<{ task: OverviewTask }> = ({ task }) => (
         boxSize="0.75rem"
         flexShrink={0}
       />
-      <Heading as="h1" size="lg" color={colors.primary['600']}>
+      <Heading as="h1" size="lg" {...taskNameStyle}>
         {task.taskName}
       </Heading>
     </HStack>

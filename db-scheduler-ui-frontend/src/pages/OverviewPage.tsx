@@ -204,7 +204,13 @@ const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
         {/* No type icon in front: the sub-line says "recurring", and names stay in line with
             the column label. */}
         <Box minW="10rem">
-          <Text fontWeight="bold" fontSize="md" color={colors.primary['600']}>
+          <Text
+            fontWeight="bold"
+            fontSize="md"
+            textTransform="uppercase"
+            letterSpacing="wide"
+            color={colors.primary['600']}
+          >
             {task.instanceCount > 0 ? (
               // The row is clickable too; the link is what keyboard and middle-click reach.
               <Link
