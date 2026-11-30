@@ -101,9 +101,27 @@ export function nextRunText(task: OverviewTask): string {
     return 'running now';
   }
 
-  const date = new Date(task.nextExecutionTime);
+  return dueText(new Date(task.nextExecutionTime));
+}
+
+// Within this of now, "in 0 seconds" and "due 1 second ago" are noise.
+const DUE_NOW_MS = 5000;
+
+/** "in 5 minutes", "due 2 minutes ago", or "due now" close to the present. */
+export function dueText(date: Date): string {
+  const now = new Date();
+  if (Math.abs(date.getTime() - now.getTime()) < DUE_NOW_MS) {
+    return 'due now';
+  }
   const distance = formatDistanceToNowStrict(date);
-  return isBefore(date, new Date()) ? `due ${distance} ago` : `in ${distance}`;
+  return isBefore(date, now) ? `due ${distance} ago` : `in ${distance}`;
+}
+
+/** Whether the task has run at all, i.e. whether `lastRunText` has anything to say. */
+export function hasLastRun(task: OverviewTask): boolean {
+  return (
+    task.worstStatus !== 'DORMANT' && !!(task.lastSuccess || task.lastFailure)
+  );
 }
 
 export function lastRunText(task: OverviewTask) {

@@ -56,10 +56,11 @@ import {
   OVERVIEW_TASKS_QUERY_KEY,
 } from 'src/services/getOverviewTasks';
 import colors from 'src/styles/colors';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   absoluteTitle,
   dotColor,
+  hasLastRun,
   lastRunText,
   nextRunText,
   taskKindText,
@@ -95,8 +96,10 @@ export const TaskPage: React.FC = () => {
   // The Overview lists all of a task's instances, so the task page opens on All too.
   const status: ExecutionStatusFilter = params.status ?? 'all';
 
+  // While a row is open the list holds still, so the open row and its buttons don't move as
+  // rows above it come and go. The open row's details keep refreshing.
   const executions = useTaskExecutions(taskName, status, params.from, {
-    refetchInterval,
+    refetchInterval: params.instance ? false : refetchInterval,
   });
   const refreshing = executions.isFetching && !executions.isFetchingNextPage;
   const rows = executions.data?.pages.flatMap((page) => page.items) ?? [];
@@ -127,6 +130,30 @@ export const TaskPage: React.FC = () => {
   const expanded =
     params.instance ?? (soleCollapsed || soleOpened !== sole ? null : sole);
   const expandedLoaded = rows.some((row) => row.taskInstance === expanded);
+
+  // Escape closes the open row, unless a dialog or menu above it takes the key first.
+  const closeExpanded = useRef<() => void>();
+  closeExpanded.current = params.instance
+    ? params.closeInstance
+    : () => setSoleCollapsed(true);
+  useEffect(() => {
+    if (!expanded) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      // A dialog, menu or popover open above the row closes first.
+      const inOverlay =
+        event.target instanceof Element &&
+        event.target.closest(
+          '[role="dialog"], [role="menu"], .chakra-popover__popper',
+        );
+      if (event.key === 'Escape' && !event.defaultPrevented && !inOverlay) {
+        closeExpanded.current?.();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [expanded]);
 
   const prefetchDetails = (id: string) =>
     queryClient.prefetchQuery([INSTANCE_QUERY_KEY, taskName, id], () =>
@@ -370,14 +397,24 @@ const Header: React.FC<{ task: OverviewTask }> = ({ task }) => (
           <Text>·</Text>
         </>
       )}
-      <Text title={absoluteTitle(task.nextExecutionTime)}>
-        next run{' '}
-        <Text as="span" fontWeight="semibold" color={colors.primary['600']}>
-          {nextRunText(task)}
+      {task.counts.running > 0 ? (
+        <Text fontWeight="semibold" color={colors.running['300']}>
+          running now
         </Text>
-      </Text>
-      <Text>·</Text>
-      {lastRunText(task)}
+      ) : (
+        <Text title={absoluteTitle(task.nextExecutionTime)}>
+          next run{' '}
+          <Text as="span" fontWeight="semibold" color={colors.primary['600']}>
+            {nextRunText(task)}
+          </Text>
+        </Text>
+      )}
+      {hasLastRun(task) && (
+        <>
+          <Text>·</Text>
+          {lastRunText(task)}
+        </>
+      )}
     </HStack>
   </Box>
 );

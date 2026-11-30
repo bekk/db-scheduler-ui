@@ -171,6 +171,8 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
   open at a time. The open row is scrolled into view. A click opens at once; the details are
   fetched when the pointer reaches the row, so they are usually loaded by then and the row
   opens at full height. Only the sole-instance auto-open waits briefly before opening.
+  Escape collapses the open row, unless a dialog, menu or popover above it takes the key.
+  With reduced motion requested, rows open and close without animating.
 - **History** (`?instance=`): opening a row pushes a history entry, so Back collapses it;
   switching to another row replaces that entry; collapsing pops it rather than pushing a new
   one, so Back afterwards leaves the page. A row open on arrival (reload, shared link)
@@ -301,6 +303,8 @@ the Overview.
 - **Auto-refresh**, when on, refetches the summary and the loaded pages on the Overview's
   interval. *(Builder's call how much of the infinite query to refetch; at minimum the first
   page and the counts.)*
+  While a row is open the list is not refetched, so the open row and its actions don't move
+  as rows above it come and go; its details and the counts keep refreshing.
 
 ## Degradation
 

@@ -17,6 +17,7 @@ import {
   FormLabel,
   Heading,
   HStack,
+  Link,
   Stack,
   Switch,
   Table,
@@ -45,7 +46,7 @@ import { useAutoRefresh } from 'src/hooks/useAutoRefresh';
 import { useOverviewFilters } from 'src/hooks/useOverviewFilters';
 import { applyOverviewFilters } from 'src/utils/overviewFilters';
 import { summarizeOverview } from 'src/utils/overviewSummary';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   absoluteTitle,
   nextRunText,
@@ -137,6 +138,9 @@ export const OverviewPage: React.FC = () => {
   );
 };
 
+// Narrower windows give the cell padding to the task names.
+const cellPx = { base: 3, lg: 6 };
+
 const columnLabelSx = {
   textTransform: 'uppercase' as const,
   letterSpacing: 'wider',
@@ -148,6 +152,7 @@ const columnLabelSx = {
   borderBottomColor: colors.primary['300'],
   bgColor: '#fafafa',
   py: 3,
+  px: cellPx,
 };
 
 const ColumnLabels: React.FC = () => (
@@ -177,12 +182,11 @@ const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const drillDownTarget = `/tasks/${encodeURIComponent(task.taskName)}`;
+  // Hands the task page the Overview's URL, filters included, for its breadcrumb.
+  const linkState = { from: location.pathname + location.search };
   const open = () => {
     if (task.instanceCount > 0) {
-      // Hands the task page the Overview's URL, filters included, for its breadcrumb.
-      navigate(drillDownTarget, {
-        state: { from: location.pathname + location.search },
-      });
+      navigate(drillDownTarget, { state: linkState });
     }
   };
 
@@ -196,18 +200,25 @@ const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
       title={hint}
     >
       {/* TableContainer turns wrapping off; long names may wrap rather than widen the table. */}
-      <Td whiteSpace="normal" overflowWrap="anywhere">
+      <Td whiteSpace="normal" overflowWrap="break-word">
         {/* No type icon in front: the sub-line says "recurring", and names stay in line with
             the column label. */}
-        <Box minW={0}>
-          <Text
-            fontWeight="bold"
-            fontSize="md"
-            textTransform="uppercase"
-            letterSpacing="wide"
-            color={colors.primary['600']}
-          >
-            {task.taskName}
+        <Box minW="10rem">
+          <Text fontWeight="bold" fontSize="md" color={colors.primary['600']}>
+            {task.instanceCount > 0 ? (
+              // The row is clickable too; the link is what keyboard and middle-click reach.
+              <Link
+                as={RouterLink}
+                to={drillDownTarget}
+                state={linkState}
+                onClick={(e) => e.stopPropagation()}
+                _hover={{ textDecoration: 'none' }}
+              >
+                {task.taskName}
+              </Link>
+            ) : (
+              task.taskName
+            )}
           </Text>
           {task.recurring !== null && (
             <Text color={colors.primary['400']} fontSize="sm">
@@ -306,6 +317,7 @@ function rowSx(clickable = false) {
       borderBottom: '1px solid',
       borderBottomColor: colors.primary['200'],
       py: 3,
+      px: cellPx,
       transition: 'background-color 0.12s ease',
     },
     '&:last-of-type > td': { borderBottom: 'none' },

@@ -12,8 +12,16 @@
  * limitations under the License.
  */
 import { ChevronDownIcon, ChevronUpIcon } from '@chakra-ui/icons';
-import { Box, Button, Collapse, Grid, HStack, Text } from '@chakra-ui/react';
-import { formatDistanceToNowStrict, isBefore } from 'date-fns';
+import {
+  Box,
+  Button,
+  Collapse,
+  Grid,
+  HStack,
+  Text,
+  usePrefersReducedMotion,
+} from '@chakra-ui/react';
+import { formatDistanceToNowStrict } from 'date-fns';
 import { useEffect } from 'react';
 import {
   StatusLabel,
@@ -23,6 +31,7 @@ import { ExecutionRow } from 'src/models/ExecutionPage';
 import { InstanceStatus } from 'src/models/InstanceDetail';
 import colors from 'src/styles/colors';
 import { dateFormatText } from 'src/utils/dateFormatText';
+import { dueText } from 'src/utils/overviewWording';
 import { overdueColor } from 'src/utils/overdue';
 import { timeSections } from 'src/utils/timeSections';
 
@@ -52,8 +61,12 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
   onPreview,
   renderDetails,
 }) => {
-  const columns = 'minmax(16rem, 2.4fr) 7rem 1.2fr 1.3fr 6rem';
+  // Time columns keep room for one line ("succeeded 59 minutes ago"); the id takes the rest.
+  const columns =
+    'minmax(9rem, 2.4fr) 7rem minmax(8rem, 1.2fr) minmax(10.5rem, 1.3fr) 6rem';
   const sections = timeSections(rows, new Date());
+  // MotionConfig's reduced motion leaves height animations running, so turn them off here.
+  const reducedMotion = usePrefersReducedMotion();
 
   // Bring a newly expanded row into view; its details push the rows below it down.
   useEffect(() => {
@@ -195,8 +208,11 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
                   unmountOnExit
                   animateOpacity
                   transition={{
-                    enter: { duration: 0.5, ease: [0.25, 0.1, 0.25, 1] },
-                    exit: { duration: 0.25 },
+                    enter: {
+                      duration: reducedMotion ? 0 : 0.5,
+                      ease: [0.25, 0.1, 0.25, 1],
+                    },
+                    exit: { duration: reducedMotion ? 0 : 0.25 },
                   }}
                 >
                   <Box
@@ -285,7 +301,6 @@ const NextRun: React.FC<{ row: ExecutionRow }> = ({ row }) => {
     );
   }
   const date = new Date(row.executionTime);
-  const distance = formatDistanceToNowStrict(date);
   // Plain text: the Overdue section heading already marks rows that are late.
   return (
     <Text
@@ -293,7 +308,7 @@ const NextRun: React.FC<{ row: ExecutionRow }> = ({ row }) => {
       title={dateFormatText(date)}
       color={colors.primary['500']}
     >
-      {isBefore(date, new Date()) ? `due ${distance} ago` : `in ${distance}`}
+      {dueText(date)}
     </Text>
   );
 };

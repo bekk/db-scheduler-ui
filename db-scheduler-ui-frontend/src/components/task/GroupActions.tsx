@@ -71,7 +71,7 @@ export const GroupActions: React.FC<{
       title: 'Rerun failed instances',
       body: `Rerun all ${failing.toLocaleString()} failing instances of ${taskName}, not only the ones loaded. This resets their failure counts and last-failure times.`,
       confirm: 'Rerun',
-      color: 'red',
+      color: 'blue',
       // The confirming moment, so instances that fail again after it are not rerun twice.
       call: () => rerunFailed(taskName, new Date()),
     },
