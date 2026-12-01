@@ -171,7 +171,9 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
   fetched when the pointer reaches the row, so they are usually loaded by then and the row
   opens at full height. Only the sole-instance auto-open waits briefly before opening.
   The details open with a small timeline: last success, last failure and next run as three
-  points on a line, always in that order (solid through the past, dashed to the next run).
+  points on a line: the two past ones in time order, one that never happened first (solid
+  line), then a dashed line to the next run. The next run is marked overdue only after a
+  5-second grace, matching the row's "due now".
   Each point has its label ("Last failure · 3 in a row"), the relative time and, lighter, the
   exact time; a missing one is a dashed dot reading "never". A running instance's third point
   is "Running on <host>".

@@ -24,6 +24,8 @@ import { dateFormatText } from 'src/utils/dateFormatText';
 import { isOverdue, overdueColor } from 'src/utils/overdue';
 
 const DOT = 12;
+// The row says "due now" this close to the execution time, so it isn't overdue yet either.
+const OVERDUE_GRACE_MS = 5000;
 const lineColor = colors.primary['300'];
 
 interface Point {
@@ -34,14 +36,17 @@ interface Point {
 }
 
 /**
- * Last success, last failure and next run as three points on a line, always in that order:
- * a solid line through the past, dashed into the future.
+ * Last success, last failure and next run as three points on a line: the two past ones in
+ * time order (one that never happened first), then a dashed line to the next run.
  */
 export const InstanceTimeline: React.FC<{ instance: InstanceDetail }> = ({
   instance,
 }) => {
-  const overdue = isOverdue(instance.executionTime, instance.picked);
-  const points: Point[] = [
+  const overdue =
+    isOverdue(instance.executionTime, instance.picked) &&
+    Date.now() - new Date(instance.executionTime ?? 0).getTime() >
+      OVERDUE_GRACE_MS;
+  const past: Point[] = [
     {
       label: 'Last success',
       value: instance.lastSuccess,
@@ -57,6 +62,10 @@ export const InstanceTimeline: React.FC<{ instance: InstanceDetail }> = ({
       color: colors.failed['200'],
       dot: instance.lastFailure ? 'filled' : 'empty',
     },
+  ];
+  past.sort((a, b) => time(a.value) - time(b.value));
+  const points: Point[] = [
+    ...past,
     instance.picked
       ? {
           label: instance.pickedBy
@@ -112,6 +121,10 @@ export const InstanceTimeline: React.FC<{ instance: InstanceDetail }> = ({
     </Grid>
   );
 };
+
+// A point that never happened sorts first.
+const time = (value: string | null) =>
+  value ? new Date(value).getTime() : -Infinity;
 
 // The relative time, then the exact one in lighter text; "never" when there is none.
 const When: React.FC<{ value: string | null; picked: boolean }> = ({
