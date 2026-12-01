@@ -161,6 +161,32 @@ class GroupReschedulerTest {
     assertThat(rerunner(client, 3).runAllNow(TASK)).isEqualTo(16);
   }
 
+  @Test
+  void runAll_skipsExecutionsThatRanSinceTheCallStarted() {
+    // A recurring execution moved to now, run and rescheduled while the walk was on later pages.
+    schedule("ran-meanwhile", NOW.plus(Duration.ofHours(1)));
+    new JdbcTemplate(dataSource)
+        .update(
+            "update scheduled_tasks set last_success = ? where task_name = ? and task_instance = ?",
+            java.sql.Timestamp.from(NOW.plusSeconds(1)),
+            TASK,
+            "ran-meanwhile");
+    schedule("waiting", NOW.plus(Duration.ofHours(2)));
+
+    assertThat(rerunner(client, 3).runAllNow(TASK)).isEqualTo(1);
+    assertThat(executionTime("ran-meanwhile")).isEqualTo(NOW.plus(Duration.ofHours(1)));
+  }
+
+  @Test
+  void runAll_clockFinerThanTheDatabase_eachCountedOnce() {
+    for (int i = 0; i < 8; i++) {
+      schedule("past-" + i, NOW.minus(Duration.ofMinutes(10 + i)));
+    }
+    Clock nanos = Clock.fixed(NOW.plusNanos(123_456_789), ZoneOffset.UTC);
+
+    assertThat(new GroupRescheduler(client, nanos, 3).runAllNow(TASK)).isEqualTo(8);
+  }
+
   private void schedule(String id, Instant time) {
     client.scheduleIfNotExists(invoice.instance(id), time);
   }

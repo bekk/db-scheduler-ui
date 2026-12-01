@@ -263,6 +263,8 @@ export const TaskPage: React.FC = () => {
             <StartFromControl from={params.from} onChange={params.setFrom} />
             <Box flex={1} />
             <GroupActions
+              // A confirmation left open must not carry over to another task's page.
+              key={taskName}
               taskName={taskName}
               failing={task.counts.failing}
               runnable={task.instanceCount - task.counts.running}

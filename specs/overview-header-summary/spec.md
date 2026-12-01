@@ -7,6 +7,13 @@ read that first; this spec reuses its `/tasks/overview` endpoint and `OverviewTa
 Promoted out of `../future_features.md` (Header++ + Quick-filter chips). The **task-name
 search box stays deferred** there.
 
+> **As built.** The sections below are the original design. The shipped strip has three
+> cells, **Tasks**, **Failing** and **Running**, and each cell is also the table's filter:
+> one at a time, with Tasks as the unfiltered view. There is no separate chip row, no
+> Recurring filter and no Throughput stat yet. The URL holds the filter as `?filter=failing`
+> or `?filter=running`; a link that names both keeps `failing`, the first in the canonical
+> order (`OVERVIEW_FILTER_KEYS`), not the first in the URL.
+
 ## Page structure
 
 The header sits between the `All tasks` H1 and the column headers / sections:
@@ -30,7 +37,7 @@ RECURRING · 5
 
 ## Summary strip
 
-Five stats, left → right. Each pairs a number with a **text label** (color is never the
+Four stats, left → right. Each pairs a number with a **text label** (color is never the
 only signal — a11y, matching the table spec).
 
 | Stat           | Value                                                                         | Level           | Color                 |
@@ -43,8 +50,8 @@ only signal — a11y, matching the table spec).
 Why the mixed levels: an operator asks *"how many of my tasks are broken?"* (task-level
 for **Failing**) but *"how much work is churning?"* (instance-level for **Running**).
 Failing therefore leads with a task count and appends the instance count as a sub; running is
-an instance total. There is no **Scheduled** stat: scheduled is the normal state, and its
-count is almost the Tasks card's instance total.
+an instance total. There is no **Scheduled** stat: scheduled is the normal state, so a count of it says
+little about whether anything is wrong.
 
 - **Zero is calm, not alarming.** `0 failing` / `0 running` render in the muted color, not
   red/blue. Reserve the alert color for `> 0`.
@@ -66,8 +73,8 @@ present), so they need no server round-trip.
 | **Running now**   | `counts.running > 0`     | `OverviewTask.counts`   |
 | **Recurring only**| `recurring === true`     | `OverviewTask.recurring`|
 
-- **Toggle semantics:** click to activate (filled), click again to clear (outline). Active
-  chips combine with AND.
+- **Toggle semantics:** click an inactive chip to activate it (filled); it replaces the
+  active one. Click the active chip again to clear it (outline).
 - **Click-to-filter from the strip:** clicking the **Failing** stat toggles *Has failures*;
   clicking **Running** toggles *Running now*. The strip numbers stay as totals regardless.
 - **Empty sections under a filter:** keep the table's RECURRING / ONE-TIME-CUSTOM section
@@ -83,13 +90,12 @@ present), so they need no server round-trip.
 
 `QueryUtils` server-side filtering (`ALL | FAILED | RUNNING | SCHEDULED | SUCCEEDED`) drives
 the **Scheduled** list. The Overview list is fully materialized and bounded by
-task-definition count, so filtering in the browser is simpler, lets the three chips combine,
-and keeps the `/tasks/overview` endpoint param-free. **Do not** thread these chips through
+task-definition count, so filtering in the browser is simpler and keeps the `/tasks/overview` endpoint param-free. **Do not** thread these chips through
 the server-side filter.
 
 ### URL sync (recommended, optional)
 
-Encode active chips in the query string (e.g. `?failing&running&recurring`) so refresh,
+Encode the active chip in the query string (e.g. `?filter=failing`) so refresh,
 back/forward, and shared links restore filter state. Not required for the first cut.
 
 ## Backend

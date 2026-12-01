@@ -273,9 +273,13 @@ const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
   );
 };
 
-// A recurring task has one instance by construction, so only the others show a count.
+// A recurring task usually has one instance, so the count shows only when there are more
+// (a persistent schedule can have several).
 const InstancesCell: React.FC<{ task: OverviewTask }> = ({ task }) => {
-  if (task.recurring || task.instanceCount === 0) {
+  if (
+    task.instanceCount === 0 ||
+    (task.recurring && task.instanceCount === 1)
+  ) {
     return <Text color={colors.primary['300']}>—</Text>;
   }
   return (

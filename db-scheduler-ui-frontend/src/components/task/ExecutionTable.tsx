@@ -71,11 +71,12 @@ export const ExecutionTable: React.FC<ExecutionTableProps> = ({
   // Bring a newly expanded row into view; its details push the rows below it down.
   useEffect(() => {
     if (selected) {
-      document
-        .getElementById(rowDomId(selected))
-        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      document.getElementById(rowDomId(selected))?.scrollIntoView({
+        block: 'nearest',
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      });
     }
-  }, [selected]);
+  }, [selected, reducedMotion]);
 
   return (
     // One bordered table, rows divided by rules; time sections are bands inside it.

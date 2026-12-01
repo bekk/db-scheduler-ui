@@ -30,8 +30,8 @@ export const matchesFilter = (
   key: OverviewFilterKey,
 ): boolean => task.counts[key] > 0;
 
-// Filters combine with AND. The overview loads every task in one go, so this stays in the
-// browser — no round-trip, and the filters combine freely (see the spec's "why client-side").
+// The overview loads every task in one go, so filtering stays in the browser (see the spec's
+// "why client-side"). The page passes at most one filter.
 export const applyOverviewFilters = (
   tasks: OverviewTask[],
   activeFilters: OverviewFilterKey[],

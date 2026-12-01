@@ -473,7 +473,8 @@ const RescheduleButton: React.FC<{
             spacing={2}
             onSubmit={(e: React.FormEvent) => {
               e.preventDefault();
-              if (draft) {
+              // The instance may have started running while the form was open.
+              if (draft && !isDisabled) {
                 onClose();
                 onSet(new Date(draft));
               }
@@ -487,7 +488,12 @@ const RescheduleButton: React.FC<{
               aria-label="New execution time"
               onChange={(e) => setDraft(e.target.value)}
             />
-            <Button size="sm" type="submit" colorScheme="blue">
+            <Button
+              size="sm"
+              type="submit"
+              colorScheme="blue"
+              isDisabled={isDisabled}
+            >
               Set
             </Button>
           </HStack>

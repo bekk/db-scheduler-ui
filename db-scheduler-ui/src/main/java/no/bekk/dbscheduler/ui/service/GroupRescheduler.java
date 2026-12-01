@@ -19,6 +19,7 @@ import com.github.kagkarlsson.scheduler.ScheduledExecutionsFilter;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -50,7 +51,7 @@ public class GroupRescheduler {
    * @return how many executions were rescheduled
    */
   public int rerunFailed(String taskName, Instant requestedCutoff) {
-    Instant rerunAt = clock.instant();
+    Instant rerunAt = now();
     // The cutoff comes from the client's clock; never let it reach past this server's now, or a
     // fast client clock would let one call rerun an execution that failed again meanwhile.
     Instant cutoff = requestedCutoff.isAfter(rerunAt) ? rerunAt : requestedCutoff;
@@ -68,8 +69,29 @@ public class GroupRescheduler {
    * @return how many executions were rescheduled
    */
   public int runAllNow(String taskName) {
+    Instant runAt = now();
+    // One that ran since this call moved it, e.g. a recurring execution's next occurrence, has
+    // already run once for it.
     return rescheduleAll(
-        taskName, ScheduledExecutionsFilter.all().withPicked(false), clock.instant(), e -> true);
+        taskName,
+        ScheduledExecutionsFilter.all().withPicked(false),
+        runAt,
+        execution -> !ranSince(execution, runAt));
+  }
+
+  // Milliseconds: the database may keep less precision than the clock, and moved executions are
+  // recognised by an exact match with this time.
+  private Instant now() {
+    return clock.instant().truncatedTo(ChronoUnit.MILLIS);
+  }
+
+  private static boolean ranSince(ScheduledExecution<Object> execution, Instant since) {
+    return notBefore(execution.getLastSuccess(), since)
+        || notBefore(execution.getLastFailure(), since);
+  }
+
+  private static boolean notBefore(Instant time, Instant since) {
+    return time != null && !time.isBefore(since);
   }
 
   private int rescheduleAll(

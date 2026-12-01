@@ -151,9 +151,6 @@ Found reviewing the task-detail branch; none blocks it.
   conditional reschedule in db-scheduler's `SchedulerClient`.
 - **401 redirects ignore `CONTEXT_PATH`.** Every frontend service sends an expired session to
   `/db-scheduler`, so behind a UI prefix it lands on a 404. Fix all services together.
-- **Log readers and the log writer can use different datasources.** With a `DbSchedulerOverrides`
-  (or customizer) datasource, history is read from it but `JdbcLogRepository` writes to the
-  primary one. Predates the task page; pick one policy for writer and readers in both starters.
 - **The drawer's › stops at the last loaded row.** It could load the next page and carry on.
 - **Failing rows don't show their error.** A one-line last-exception message per row would save
   opening each one; needs the message in `ExecutionRow`.
