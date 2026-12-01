@@ -344,9 +344,6 @@ the Overview.
   4. Drawer by id, `?instance=`, go-to-instance, `Open task page →`.
   5. Rerun all failed + reset-warning copy.
   6. Index recommendation in README and example-app schema.
-- **Screenshots after it is built**, not mockups before: once the page runs, capture it with the
-  `explore-ui` skill (Vite dev mode) into `screenshots/` here: Failing default tab, All with
-  Load more, Overdue, drawer open, read-only, empty tab. Then iterate on those.
 
 ## Out of scope
 
