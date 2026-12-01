@@ -171,8 +171,9 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
   fetched when the pointer reaches the row, so they are usually loaded by then and the row
   opens at full height. Only the sole-instance auto-open waits briefly before opening.
   The details list, in one column: next run, last success, last failure, consecutive
-  failures, picked by. Times show the exact time followed by a lighter relative one
-  ("01. Dec 26, 7:42:09 · 2 minutes ago").
+  failures, picked by, values left-aligned after the labels. Times lead with the relative
+  time ("2 minutes ago"), followed by the exact one, smaller and lighter
+  ("1 Dec 2026, 07:42:09").
   Escape collapses the open row, unless a dialog, menu or popover above it takes the key.
   With reduced motion requested, rows open and close without animating.
 - **History** (`?instance=`): opening a row pushes a history entry, so Back collapses it;

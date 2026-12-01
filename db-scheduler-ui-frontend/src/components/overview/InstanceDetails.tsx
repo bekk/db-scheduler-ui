@@ -170,14 +170,16 @@ const Fact: React.FC<{
   bold?: boolean;
 }> = ({ label, value, color, bold }) => (
   <HStack
-    justify="space-between"
+    spacing={0}
     align="baseline"
     py={2}
     borderBottom="1px solid"
     borderBottomColor={colors.primary['200']}
     fontSize="sm"
   >
-    <Text color={colors.primary['500']}>{label}</Text>
+    <Text color={colors.primary['500']} w="11rem" flexShrink={0}>
+      {label}
+    </Text>
     <Text
       color={color ?? colors.primary['600']}
       fontWeight={bold ? 'bold' : 'normal'}
@@ -543,7 +545,7 @@ const RescheduleButton: React.FC<{
   );
 };
 
-// The exact time, then a lighter relative one ("in 4 minutes", "3 minutes ago").
+// The relative time leads ("2 minutes ago"); the exact one follows, smaller and lighter.
 const timestamp = (value: string | null) => {
   if (!value) {
     return never();
@@ -551,10 +553,16 @@ const timestamp = (value: string | null) => {
   const date = new Date(value);
   return (
     <>
-      {dateFormatText(date)}
-      <Text as="span" color={colors.primary['400']} fontWeight="normal">
-        {' · '}
+      <Text as="span" display="inline-block" minW="9rem">
         {relativeText(date)}
+      </Text>
+      <Text
+        as="span"
+        fontSize="xs"
+        color={colors.primary['400']}
+        fontWeight="normal"
+      >
+        {format(date, 'd MMM yyyy, HH:mm:ss')}
       </Text>
     </>
   );
