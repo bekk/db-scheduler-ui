@@ -12,16 +12,12 @@
  * limitations under the License.
  */
 import { Box, Grid, Text } from '@chakra-ui/react';
-import {
-  format,
-  formatDistanceToNowStrict,
-  isBefore,
-  isSameDay,
-} from 'date-fns';
+import { format, formatDistanceToNowStrict, isSameDay } from 'date-fns';
 import { InstanceDetail } from 'src/models/InstanceDetail';
 import colors from 'src/styles/colors';
 import { dateFormatText } from 'src/utils/dateFormatText';
 import { isOverdue, overdueColor } from 'src/utils/overdue';
+import { dueText } from 'src/utils/overviewWording';
 
 const DOT = 12;
 // The row says "due now" this close to the execution time, so it isn't overdue yet either.
@@ -75,11 +71,18 @@ export const InstanceTimeline: React.FC<{ instance: InstanceDetail }> = ({
           color: colors.running['300'],
           dot: 'filled',
         }
-      : {
+      : instance.executionTime
+      ? {
           label: overdue ? 'Next run · overdue' : 'Next run',
           value: instance.executionTime,
           color: overdue ? overdueColor : colors.running['300'],
           dot: 'hollow',
+        }
+      : {
+          label: 'No next run',
+          value: null,
+          color: colors.primary['400'],
+          dot: 'empty',
         },
   ];
 
@@ -112,10 +115,15 @@ export const InstanceTimeline: React.FC<{ instance: InstanceDetail }> = ({
             mt={2}
             color={point.dot === 'empty' ? colors.primary['400'] : point.color}
             noOfLines={1}
+            title={point.label}
           >
             {point.label}
           </Text>
-          <When value={point.value} picked={instance.picked && i === 2} />
+          <When
+            value={point.value}
+            next={i === points.length - 1}
+            picked={instance.picked}
+          />
         </Box>
       ))}
     </Grid>
@@ -127,11 +135,13 @@ const time = (value: string | null) =>
   value ? new Date(value).getTime() : -Infinity;
 
 // The relative time, then the exact one in lighter text; "never" when there is none.
-const When: React.FC<{ value: string | null; picked: boolean }> = ({
-  value,
-  picked,
-}) => {
-  if (picked) {
+const When: React.FC<{
+  value: string | null;
+  /** The next-run point: worded like the row ("due now", "due 2 minutes ago"). */
+  next: boolean;
+  picked: boolean;
+}> = ({ value, next, picked }) => {
+  if (next && picked) {
     return (
       <Text fontSize="sm" color={colors.primary['600']}>
         now
@@ -139,18 +149,19 @@ const When: React.FC<{ value: string | null; picked: boolean }> = ({
     );
   }
   if (!value) {
-    return (
+    return next ? null : (
       <Text fontSize="sm" color={colors.primary['400']}>
         never
       </Text>
     );
   }
   const date = new Date(value);
-  const distance = formatDistanceToNowStrict(date);
   return (
     <>
       <Text fontSize="sm" color={colors.primary['600']}>
-        {isBefore(date, new Date()) ? `${distance} ago` : `in ${distance}`}
+        {next
+          ? dueText(date)
+          : formatDistanceToNowStrict(date, { addSuffix: true })}
       </Text>
       <Text
         fontSize="xs"

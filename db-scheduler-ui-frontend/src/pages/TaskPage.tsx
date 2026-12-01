@@ -100,6 +100,7 @@ export const TaskPage: React.FC = () => {
   // rows above it come and go. The open row's details keep refreshing.
   const executions = useTaskExecutions(taskName, status, params.from, {
     refetchInterval: params.instance ? false : refetchInterval,
+    refetchOnWindowFocus: !params.instance,
   });
   const refreshing = executions.isFetching && !executions.isFetchingNextPage;
   const rows = executions.data?.pages.flatMap((page) => page.items) ?? [];
@@ -141,11 +142,11 @@ export const TaskPage: React.FC = () => {
       return;
     }
     const onKey = (event: KeyboardEvent) => {
-      // A dialog, menu or popover open above the row closes first.
+      // Escape in a dialog, menu, popover or text field is theirs, not the row's.
       const inOverlay =
         event.target instanceof Element &&
         event.target.closest(
-          '[role="dialog"], [role="menu"], .chakra-popover__popper',
+          '[role="dialog"], [role="menu"], .chakra-popover__popper, input, textarea, [contenteditable]',
         );
       if (event.key === 'Escape' && !event.defaultPrevented && !inOverlay) {
         closeExpanded.current?.();

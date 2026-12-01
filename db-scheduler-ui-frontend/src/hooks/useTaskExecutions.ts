@@ -20,6 +20,7 @@ import {
 
 interface Options {
   refetchInterval: number | false;
+  refetchOnWindowFocus?: boolean;
 }
 
 /** A task's executions for one tab, loaded page by page through the server's cursor. */
@@ -27,7 +28,7 @@ export const useTaskExecutions = (
   taskName: string,
   status: ExecutionStatusFilter,
   from: string | null,
-  { refetchInterval }: Options,
+  { refetchInterval, refetchOnWindowFocus = true }: Options,
 ) =>
   useInfiniteQuery(
     [TASK_EXECUTIONS_QUERY_KEY, taskName, status, from],
@@ -40,6 +41,7 @@ export const useTaskExecutions = (
       ),
     {
       refetchInterval,
+      refetchOnWindowFocus,
       getNextPageParam: (page) => page.next ?? undefined,
     },
   );
