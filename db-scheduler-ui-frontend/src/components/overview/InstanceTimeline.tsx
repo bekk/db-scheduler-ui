@@ -87,7 +87,7 @@ export const InstanceTimeline: React.FC<{ instance: InstanceDetail }> = ({
   ];
 
   return (
-    <Grid templateColumns="repeat(3, minmax(0, 1fr))" maxW="44rem" pt={6}>
+    <Grid templateColumns="repeat(3, minmax(0, 1fr))" maxW="44rem" pt={8}>
       {points.map((point, i) => (
         <Box key={i} position="relative" pr={4}>
           {/* The line from this dot to the next one; dashed where it leads to the next run. */}
