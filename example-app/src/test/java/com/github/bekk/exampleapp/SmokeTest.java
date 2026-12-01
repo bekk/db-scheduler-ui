@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import no.bekk.dbscheduler.ui.model.ExecutionPage;
+import no.bekk.dbscheduler.ui.model.ExecutionRow;
 import no.bekk.dbscheduler.ui.model.GetTasksResponse;
 import no.bekk.dbscheduler.ui.model.OverviewTask;
 import no.bekk.dbscheduler.ui.model.RescheduledResponse;
@@ -152,6 +153,41 @@ class SmokeTest {
             Void.class);
 
     assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+  }
+
+  @Test
+  void deletingWithAStaleExecutionTimeIsRefused() {
+    // Invoice emails are scheduled days ahead, so this one is still there and has not changed.
+    ExecutionPage page =
+        restTemplate.getForObject(
+            baseUrl + "/db-scheduler-api/tasks/executions?taskName=send-invoice-email&status=all",
+            ExecutionPage.class);
+    ExecutionRow row = page.items().get(0);
+
+    ResponseEntity<Void> stale =
+        restTemplate.postForEntity(
+            baseUrl
+                + "/db-scheduler-api/tasks/delete?id=%s&name=%s&expectedExecutionTime=%s"
+                    .formatted(
+                        row.taskInstance(),
+                        "send-invoice-email",
+                        row.executionTime().minusSeconds(1)),
+            null,
+            Void.class);
+    ResponseEntity<Void> rescheduleStale =
+        restTemplate.postForEntity(
+            baseUrl
+                + "/db-scheduler-api/tasks/rerun?id=%s&name=%s&scheduleTime=%s&expectedExecutionTime=%s"
+                    .formatted(
+                        row.taskInstance(),
+                        "send-invoice-email",
+                        row.executionTime().plusSeconds(60),
+                        row.executionTime().minusSeconds(1)),
+            null,
+            Void.class);
+
+    assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(rescheduleStale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
   }
 
   // Regression test for

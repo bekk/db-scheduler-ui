@@ -213,6 +213,13 @@ date-time field to the second, prefilled with the current execution time; it goe
 existing `POST /tasks/rerun` with `scheduleTime`, as the Scheduled page's "Update execution
 time" did) and **Delete**.
 
+All three send the execution time the details show as `expectedExecutionTime`. The server
+refuses with **409** when the execution is running or its execution time differs: it has run,
+failed or been rescheduled since the user looked at it. The details then say so and refresh
+instead of acting. The parameter is optional, so the Scheduled page is unchanged. The check
+and the update are separate statements, since db-scheduler's `tryReschedule` and `cancel`
+only condition on `picked`; making it atomic needs an expected-time condition in db-scheduler.
+
 ### Rerun all failed
 
 - Menu item **`Rerun all N failed…`**, where N is `counts.failing`. The label names the scope.

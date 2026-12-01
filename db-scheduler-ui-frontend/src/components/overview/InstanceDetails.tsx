@@ -39,6 +39,7 @@ import { useInstanceDetail } from 'src/hooks/useInstanceDetail';
 import { InstanceDetail, InstanceRun } from 'src/models/InstanceDetail';
 import deleteTask from 'src/services/deleteTask';
 import runTask from 'src/services/runTask';
+import { StaleExecutionError } from 'src/services/StaleExecutionError';
 import colors from 'src/styles/colors';
 import { dateFormatText } from 'src/utils/dateFormatText';
 import { getReadonly } from 'src/utils/config';
@@ -307,11 +308,15 @@ const Actions: React.FC<{
       toast({ title: message, status: 'success', duration: 3000 });
       after();
     } catch (error) {
+      const stale = error instanceof StaleExecutionError;
       toast({
         title: error instanceof Error ? error.message : 'Action failed',
-        status: 'error',
+        status: stale ? 'warning' : 'error',
         duration: 5000,
       });
+      if (stale) {
+        onDone();
+      }
     } finally {
       setBusy(false);
     }
@@ -331,7 +336,13 @@ const Actions: React.FC<{
         isDisabled={busy || instance.picked}
         onClick={() =>
           act(
-            () => runTask(instance.id, instance.taskName),
+            () =>
+              runTask(
+                instance.id,
+                instance.taskName,
+                undefined,
+                instance.executionTime,
+              ),
             'Rerun scheduled',
             onDone,
           )
@@ -344,7 +355,13 @@ const Actions: React.FC<{
         isDisabled={busy || instance.picked}
         onSet={(at) =>
           act(
-            () => runTask(instance.id, instance.taskName, at),
+            () =>
+              runTask(
+                instance.id,
+                instance.taskName,
+                at,
+                instance.executionTime,
+              ),
             'Execution time updated',
             onDone,
           )
@@ -398,7 +415,12 @@ const Actions: React.FC<{
                 onClick={() => {
                   setConfirmingDelete(false);
                   act(
-                    () => deleteTask(instance.id, instance.taskName),
+                    () =>
+                      deleteTask(
+                        instance.id,
+                        instance.taskName,
+                        instance.executionTime,
+                      ),
                     'Instance deleted',
                     onDeleted,
                   );
