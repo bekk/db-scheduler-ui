@@ -170,10 +170,11 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
   open at a time. The open row is scrolled into view. A click opens at once; the details are
   fetched when the pointer reaches the row, so they are usually loaded by then and the row
   opens at full height. Only the sole-instance auto-open waits briefly before opening.
-  The details list, in one column: next run, last success, last failure, consecutive
-  failures, picked by, values left-aligned after the labels. Times lead with the relative
-  time ("2 minutes ago"), followed by the exact one, smaller and lighter
-  ("1 Dec 2026, 07:42:09").
+  The details open with a small timeline: last success, last failure and next run as three
+  points on a line, always in that order (solid through the past, dashed to the next run).
+  Each point has its label ("Last failure · 3 in a row"), the relative time and, lighter, the
+  exact time; a missing one is a dashed dot reading "never". A running instance's third point
+  is "Running on <host>".
   Escape collapses the open row, unless a dialog, menu or popover above it takes the key.
   With reduced motion requested, rows open and close without animating.
 - **History** (`?instance=`): opening a row pushes a history entry, so Back collapses it;

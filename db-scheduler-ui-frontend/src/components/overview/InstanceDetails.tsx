@@ -34,15 +34,15 @@ import {
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import JsonViewer from 'src/components/common/JsonViewer';
+import { InstanceTimeline } from 'src/components/overview/InstanceTimeline';
 import { useInstanceDetail } from 'src/hooks/useInstanceDetail';
 import { InstanceDetail, InstanceRun } from 'src/models/InstanceDetail';
-import { isOverdue, overdueColor } from 'src/utils/overdue';
 import deleteTask from 'src/services/deleteTask';
 import runTask from 'src/services/runTask';
 import colors from 'src/styles/colors';
 import { dateFormatText } from 'src/utils/dateFormatText';
 import { getReadonly } from 'src/utils/config';
-import { format, formatDistanceToNowStrict, isBefore } from 'date-fns';
+import { format, formatDistanceToNowStrict } from 'date-fns';
 
 type DetailStatus = ReturnType<typeof useInstanceDetail>['status'];
 
@@ -70,7 +70,7 @@ const InstanceDetailsBody: React.FC<{
     )}
     {status === 'ready' && instance && (
       <>
-        <Facts instance={instance} />
+        <InstanceTimeline instance={instance} />
         <Section label="Task data" />
         {instance.taskData ? (
           <Box
@@ -162,76 +162,6 @@ const Section: React.FC<{ label: string; gated?: boolean }> = ({
     )}
   </HStack>
 );
-
-const Fact: React.FC<{
-  label: string;
-  value: React.ReactNode;
-  color?: string;
-  bold?: boolean;
-}> = ({ label, value, color, bold }) => (
-  <HStack
-    spacing={0}
-    align="baseline"
-    py={2}
-    borderBottom="1px solid"
-    borderBottomColor={colors.primary['200']}
-    fontSize="sm"
-  >
-    <Text color={colors.primary['500']} w="11rem" flexShrink={0}>
-      {label}
-    </Text>
-    <Text
-      color={color ?? colors.primary['600']}
-      fontWeight={bold ? 'bold' : 'normal'}
-    >
-      {value}
-    </Text>
-  </HStack>
-);
-
-const Facts: React.FC<{ instance: InstanceDetail }> = ({ instance }) => {
-  const overdue = isOverdue(instance.executionTime, instance.picked);
-  return (
-    // One column, kept narrow so labels and values don't drift apart on wide rows.
-    <Box maxW="36rem">
-      <Fact
-        label="Next run"
-        value={
-          instance.picked ? (
-            'running now'
-          ) : (
-            <>
-              {timestamp(instance.executionTime)}
-              {overdue && ' · overdue'}
-            </>
-          )
-        }
-        color={
-          instance.picked
-            ? colors.running['300']
-            : overdue
-            ? overdueColor
-            : undefined
-        }
-        bold={overdue}
-      />
-      <Fact label="Last success" value={timestamp(instance.lastSuccess)} />
-      <Fact label="Last failure" value={timestamp(instance.lastFailure)} />
-      <Fact
-        label="Consecutive failures"
-        value={instance.consecutiveFailures}
-        color={
-          instance.consecutiveFailures > 0 ? colors.failed['200'] : undefined
-        }
-        bold={instance.consecutiveFailures > 0}
-      />
-      <Fact
-        label="Picked by"
-        value={instance.picked ? instance.pickedBy : notRunning()}
-      />
-    </Box>
-  );
-};
 
 // An absent history block means db-scheduler-ui.history is off.
 const ExceptionSection: React.FC<{ instance: InstanceDetail }> = ({
@@ -544,43 +474,3 @@ const RescheduleButton: React.FC<{
     </Popover>
   );
 };
-
-// The relative time leads ("2 minutes ago"); the exact one follows, smaller and lighter.
-const timestamp = (value: string | null) => {
-  if (!value) {
-    return never();
-  }
-  const date = new Date(value);
-  return (
-    <>
-      <Text as="span" display="inline-block" minW="9rem">
-        {relativeText(date)}
-      </Text>
-      <Text
-        as="span"
-        fontSize="xs"
-        color={colors.primary['400']}
-        fontWeight="normal"
-      >
-        {format(date, 'd MMM yyyy, HH:mm:ss')}
-      </Text>
-    </>
-  );
-};
-
-function relativeText(date: Date): string {
-  const distance = formatDistanceToNowStrict(date);
-  return isBefore(date, new Date()) ? `${distance} ago` : `in ${distance}`;
-}
-
-const never = () => (
-  <Text as="span" color={colors.primary['400']}>
-    never
-  </Text>
-);
-
-const notRunning = () => (
-  <Text as="span" color={colors.primary['400']}>
-    — (not running)
-  </Text>
-);
