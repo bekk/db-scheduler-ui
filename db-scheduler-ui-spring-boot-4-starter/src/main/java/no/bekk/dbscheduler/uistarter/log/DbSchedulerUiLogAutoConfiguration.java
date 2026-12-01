@@ -78,14 +78,18 @@ public class DbSchedulerUiLogAutoConfiguration {
       ObjectProvider<DbSchedulerCustomizer> customizer) {
     log.debug("No LogRepository bean found, creating a JdbcLogRepository");
     // Resolved on first use, not here: the overrides may depend on beans that depend on this one.
+    // Same data source as the UI's log readers, so history shows what is written here.
     return new JdbcLogRepository(
-        existingDataSource,
-        () ->
-            SchedulerSettings.resolve(overrides.getIfAvailable(), customizer.getIfAvailable())
-                .serializer()
-                .orElse(SPRING_JAVA_SERIALIZER),
+        () -> settings(overrides, customizer).dataSource().orElse(existingDataSource),
+        () -> settings(overrides, customizer).serializer().orElse(SPRING_JAVA_SERIALIZER),
         config.tableName(),
         idProvider);
+  }
+
+  private static SchedulerSettings settings(
+      ObjectProvider<DbSchedulerOverrides> overrides,
+      ObjectProvider<DbSchedulerCustomizer> customizer) {
+    return SchedulerSettings.resolve(overrides.getIfAvailable(), customizer.getIfAvailable());
   }
 
   @Bean(destroyMethod = "close")
