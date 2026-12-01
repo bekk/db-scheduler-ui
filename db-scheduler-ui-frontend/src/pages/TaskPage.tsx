@@ -57,14 +57,7 @@ import {
 } from 'src/services/getOverviewTasks';
 import colors from 'src/styles/colors';
 import { useEffect, useRef, useState } from 'react';
-import {
-  absoluteTitle,
-  dotColor,
-  hasLastRun,
-  lastRunText,
-  nextRunText,
-  taskKindText,
-} from 'src/utils/overviewWording';
+import { taskKindText } from 'src/utils/overviewWording';
 
 // Same interval as the Overview, so the two pages refresh alike.
 const AUTO_REFRESH_MS = 2000;
@@ -386,45 +379,15 @@ export const TaskPage: React.FC = () => {
 
 const Header: React.FC<{ task: OverviewTask }> = ({ task }) => (
   <Box>
-    <HStack spacing={2} align="center">
-      <Box
-        aria-hidden="true"
-        bgColor={dotColor(task.worstStatus)}
-        borderRadius="50%"
-        boxSize="0.75rem"
-        flexShrink={0}
-      />
-      <Heading as="h1" size="lg" {...taskNameStyle}>
-        {task.taskName}
-      </Heading>
-    </HStack>
-    {/* Counts live on the status cards below; this line is about timing. */}
-    <HStack spacing={2} fontSize="sm" color={colors.primary['400']} mt={1}>
-      {task.recurring !== null && (
-        <>
-          <Text>{taskKindText(task)}</Text>
-          <Text>·</Text>
-        </>
-      )}
-      {task.counts.running > 0 ? (
-        <Text fontWeight="semibold" color={colors.running['300']}>
-          running now
-        </Text>
-      ) : (
-        <Text title={absoluteTitle(task.nextExecutionTime)}>
-          next run{' '}
-          <Text as="span" fontWeight="semibold" color={colors.primary['600']}>
-            {nextRunText(task)}
-          </Text>
-        </Text>
-      )}
-      {hasLastRun(task) && (
-        <>
-          <Text>·</Text>
-          {lastRunText(task)}
-        </>
-      )}
-    </HStack>
+    <Heading as="h1" size="lg" {...taskNameStyle}>
+      {task.taskName}
+    </Heading>
+    {/* Timing and counts live in the rows and the status cards below. */}
+    {task.recurring !== null && (
+      <Text fontSize="sm" color={colors.primary['400']} mt={1}>
+        {taskKindText(task)}
+      </Text>
+    )}
   </Box>
 );
 

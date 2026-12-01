@@ -117,44 +117,6 @@ export function dueText(date: Date): string {
   return isBefore(date, now) ? `due ${distance} ago` : `in ${distance}`;
 }
 
-/** Whether the task has run at all, i.e. whether `lastRunText` has anything to say. */
-export function hasLastRun(task: OverviewTask): boolean {
-  return (
-    task.worstStatus !== 'DORMANT' && !!(task.lastSuccess || task.lastFailure)
-  );
-}
-
-export function lastRunText(task: OverviewTask) {
-  if (task.worstStatus === 'DORMANT') {
-    return <Text color={colors.primary['400']}>-</Text>;
-  }
-
-  const lastSuccess = parseDate(task.lastSuccess);
-  const lastFailure = parseDate(task.lastFailure);
-
-  if (!lastSuccess && !lastFailure) {
-    return <Text color={colors.primary['400']}>-</Text>;
-  }
-
-  const lastWasFailure =
-    lastFailure !== null && (lastSuccess === null || lastFailure > lastSuccess);
-  const date = lastWasFailure ? lastFailure : lastSuccess;
-
-  if (!date) {
-    return <Text color={colors.primary['400']}>-</Text>;
-  }
-
-  return (
-    <Text
-      title={dateFormatText(date)}
-      color={lastWasFailure ? colors.failed['200'] : colors.success['200']}
-    >
-      {lastWasFailure ? 'last failure' : 'last success'}{' '}
-      {formatDistanceToNowStrict(date, { addSuffix: true })}
-    </Text>
-  );
-}
-
 export function parseDate(value: string | null): Date | null {
   return value ? new Date(value) : null;
 }
@@ -176,16 +138,6 @@ export function countPart(count: number, label: string, color: string) {
       </Text>
     </>
   );
-}
-
-export function dotColor(status: OverviewTaskStatus): string {
-  if (status === 'DORMANT') {
-    return '#cfd6dc';
-  }
-  if (status === 'SCHEDULED') {
-    return colors.primary['400'];
-  }
-  return statusColors[status];
 }
 
 /** "Recurring · every 5m", "Recurring" or "One-time"; only meaningful when `recurring` is known. */

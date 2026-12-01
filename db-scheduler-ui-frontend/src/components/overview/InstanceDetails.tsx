@@ -27,7 +27,6 @@ import {
   PopoverBody,
   PopoverContent,
   PopoverTrigger,
-  SimpleGrid,
   Text,
   useDisclosure,
   useToast,
@@ -43,7 +42,7 @@ import runTask from 'src/services/runTask';
 import colors from 'src/styles/colors';
 import { dateFormatText } from 'src/utils/dateFormatText';
 import { getReadonly } from 'src/utils/config';
-import { format, formatDistanceToNowStrict } from 'date-fns';
+import { format, formatDistanceToNowStrict, isBefore } from 'date-fns';
 
 type DetailStatus = ReturnType<typeof useInstanceDetail>['status'];
 
@@ -188,43 +187,49 @@ const Fact: React.FC<{
   </HStack>
 );
 
-const Facts: React.FC<{ instance: InstanceDetail }> = ({ instance }) => (
-  // Two columns once there is room, so labels and values do not drift apart on wide rows.
-  <SimpleGrid columns={{ base: 1, lg: 2 }} columnGap={10}>
-    <Fact
-      label="Consecutive failures"
-      value={instance.consecutiveFailures}
-      color={
-        instance.consecutiveFailures > 0 ? colors.failed['200'] : undefined
-      }
-      bold={instance.consecutiveFailures > 0}
-    />
-    <Fact
-      label="Next execution"
-      value={
-        instance.executionTime
-          ? `${dateFormatText(new Date(instance.executionTime))}${
-              isOverdue(instance.executionTime, instance.picked)
-                ? ' · overdue'
-                : ''
-            }`
-          : never()
-      }
-      color={
-        isOverdue(instance.executionTime, instance.picked)
-          ? overdueColor
-          : undefined
-      }
-      bold={isOverdue(instance.executionTime, instance.picked)}
-    />
-    <Fact label="Last failure" value={timestamp(instance.lastFailure)} />
-    <Fact label="Last success" value={timestamp(instance.lastSuccess)} />
-    <Fact
-      label="Picked by"
-      value={instance.picked ? instance.pickedBy : notRunning()}
-    />
-  </SimpleGrid>
-);
+const Facts: React.FC<{ instance: InstanceDetail }> = ({ instance }) => {
+  const overdue = isOverdue(instance.executionTime, instance.picked);
+  return (
+    // One column, kept narrow so labels and values don't drift apart on wide rows.
+    <Box maxW="36rem">
+      <Fact
+        label="Next run"
+        value={
+          instance.picked ? (
+            'running now'
+          ) : (
+            <>
+              {timestamp(instance.executionTime)}
+              {overdue && ' · overdue'}
+            </>
+          )
+        }
+        color={
+          instance.picked
+            ? colors.running['300']
+            : overdue
+            ? overdueColor
+            : undefined
+        }
+        bold={overdue}
+      />
+      <Fact label="Last success" value={timestamp(instance.lastSuccess)} />
+      <Fact label="Last failure" value={timestamp(instance.lastFailure)} />
+      <Fact
+        label="Consecutive failures"
+        value={instance.consecutiveFailures}
+        color={
+          instance.consecutiveFailures > 0 ? colors.failed['200'] : undefined
+        }
+        bold={instance.consecutiveFailures > 0}
+      />
+      <Fact
+        label="Picked by"
+        value={instance.picked ? instance.pickedBy : notRunning()}
+      />
+    </Box>
+  );
+};
 
 // An absent history block means db-scheduler-ui.history is off.
 const ExceptionSection: React.FC<{ instance: InstanceDetail }> = ({
@@ -538,8 +543,27 @@ const RescheduleButton: React.FC<{
   );
 };
 
-const timestamp = (value: string | null) =>
-  value ? dateFormatText(new Date(value)) : never();
+// The exact time, then a lighter relative one ("in 4 minutes", "3 minutes ago").
+const timestamp = (value: string | null) => {
+  if (!value) {
+    return never();
+  }
+  const date = new Date(value);
+  return (
+    <>
+      {dateFormatText(date)}
+      <Text as="span" color={colors.primary['400']} fontWeight="normal">
+        {' · '}
+        {relativeText(date)}
+      </Text>
+    </>
+  );
+};
+
+function relativeText(date: Date): string {
+  const distance = formatDistanceToNowStrict(date);
+  return isBefore(date, new Date()) ? `${distance} ago` : `in ${distance}`;
+}
 
 const never = () => (
   <Text as="span" color={colors.primary['400']}>

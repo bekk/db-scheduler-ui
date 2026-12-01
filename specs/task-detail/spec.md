@@ -99,9 +99,8 @@ Sketch (real screenshots replace it once built — see *Delivery*):
 
 ```
 Overview › send-invoice-email                       ⟳ Auto-refresh   [Rerun all 12 failed…]
-● send-invoice-email
-  Failing for 2h · 1 204 311 instances · 12 failing · 3 running
-  Next run in 2m · last run ✕ 4m ago ✓ 6m ago                         [Go to instance id…]
+SEND-INVOICE-EMAIL
+  One-time                                                            [Go to instance id…]
 [All 1 204 311] [Failing 12] [Running 3] [Overdue 40] [Scheduled 1 204 256]   Start from [____] now −1h −1d earliest
 INSTANCE                           STATUS     NEXT RUN      LAST RUN          FAILURES
 invoice-2026-11-0088121            Failed     due 3m ago    ✕ 4m ago          3
@@ -113,10 +112,10 @@ View history for this task →                               (history=true only)
 
 ### Header
 
-Reuses the Overview row's wording for this task: status dot + label, the sub-line
-(`failing for <duration>`, instance breakdown), next run and last run, following the same rules
-as `../overview-tasks-table/spec.md` §Row data. Extract the wording helpers out of
-`OverviewPage.tsx` into a shared module rather than duplicating them.
+The task name, uppercase as on the Overview, with no status dot, and under it what kind of
+task it is: "One-time", or "Recurring · every 5m" with the schedule when it is known. Next
+and last run are left to the rows, and counts to the status cards. The wording helpers are
+shared with the Overview (`utils/overviewWording.tsx`).
 
 Source: the task's `OverviewTask` from `GET /tasks/overview`, under the same query key the Overview
 uses. *(Builder's call: a single-task summary endpoint is a later optimisation; the all-tasks
@@ -124,7 +123,7 @@ summary is one `GROUP BY` and is already paid for by the Overview.)*
 
 ### Status tabs
 
-The tabs are the Overview's stat cards (same look as the summary strip), single-select. As on the Overview, a card with a count of 0 is inert unless it is the current one (Overdue has no count and stays selectable). Each shows its count from the task summary; the header line above them carries timing only (one-time/recurring · next run · last run), so counts appear once.
+The tabs are the Overview's stat cards (same look as the summary strip), single-select. As on the Overview, a card with a count of 0 is inert unless it is the current one (Overdue has no count and stays selectable). Each shows its count from the task summary; the header line above them only says what kind of task it is, so counts appear once.
 
 | Tab       | Contents                                              | Filter                                        | Count           |
 |-----------|-------------------------------------------------------|-----------------------------------------------|-----------------|
@@ -171,6 +170,9 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
   open at a time. The open row is scrolled into view. A click opens at once; the details are
   fetched when the pointer reaches the row, so they are usually loaded by then and the row
   opens at full height. Only the sole-instance auto-open waits briefly before opening.
+  The details list, in one column: next run, last success, last failure, consecutive
+  failures, picked by. Times show the exact time followed by a lighter relative one
+  ("01. Dec 26, 7:42:09 · 2 minutes ago").
   Escape collapses the open row, unless a dialog, menu or popover above it takes the key.
   With reduced motion requested, rows open and close without animating.
 - **History** (`?instance=`): opening a row pushes a history entry, so Back collapses it;
