@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import no.bekk.dbscheduler.ui.testsupport.ScheduledTasksTable;
 import no.bekk.dbscheduler.ui.testsupport.TestDatabase;
@@ -159,6 +160,35 @@ class GroupReschedulerTest {
     }
 
     assertThat(rerunner(client, 3).runAllNow(TASK)).isEqualTo(16);
+  }
+
+  @Test
+  void runAll_doesNotReadMovedExecutionsAgain() {
+    for (int i = 0; i < 8; i++) {
+      schedule("past-" + i, NOW.minus(Duration.ofMinutes(10 + i)));
+      schedule("future-" + i, NOW.plus(Duration.ofMinutes(10 + i)));
+    }
+    AtomicInteger read = new AtomicInteger();
+    SchedulerClient counting =
+        (SchedulerClient)
+            Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {SchedulerClient.class},
+                (proxy, method, args) -> {
+                  Object result;
+                  try {
+                    result = method.invoke(client, args);
+                  } catch (InvocationTargetException e) {
+                    throw e.getCause();
+                  }
+                  if (method.getName().equals("getScheduledExecutionsForTask")) {
+                    read.addAndGet(((List<?>) result).size());
+                  }
+                  return result;
+                });
+
+    assertThat(rerunner(counting, 3).runAllNow(TASK)).isEqualTo(16);
+    assertThat(read).hasValue(16);
   }
 
   @Test

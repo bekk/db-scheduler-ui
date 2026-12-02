@@ -11,30 +11,20 @@
  * express or implied. See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { StaleExecutionError } from 'src/services/StaleExecutionError';
-
 const API_BASE_URL: string =
   (import.meta.env.VITE_API_BASE_URL as string) ??
   window.location.origin + (window.CONTEXT_PATH || '') + '/db-scheduler-api';
 
-/** @param expectedExecutionTime as for runTask: refuse with 409 if the execution has changed. */
-const deleteTask = async (
-  id: string,
-  name: string,
-  expectedExecutionTime?: string | null,
-) => {
-  const queryParams = new URLSearchParams({ id, name });
-  if (expectedExecutionTime) {
-    queryParams.append('expectedExecutionTime', expectedExecutionTime);
-  }
-  const response = await fetch(`${API_BASE_URL}/tasks/delete?${queryParams}`, {
-    method: 'POST',
-  });
+const deleteTask = async (id: string, name: string) => {
+  const response = await fetch(
+    `${API_BASE_URL}/tasks/delete?id=${id}&name=${name}`,
+    {
+      method: 'POST',
+    },
+  );
 
   if (response.status == 401) {
     document.location.href = '/db-scheduler';
-  } else if (response.status == 409) {
-    throw new StaleExecutionError();
   } else if (!response.ok) {
     throw new Error(`Error executing task. Status: ${response.statusText}`);
   }

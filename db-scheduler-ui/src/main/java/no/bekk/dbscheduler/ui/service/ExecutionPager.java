@@ -24,6 +24,7 @@ import no.bekk.dbscheduler.ui.model.ExecutionPage;
 import no.bekk.dbscheduler.ui.model.ExecutionRow;
 import no.bekk.dbscheduler.ui.model.ExecutionStatusFilter;
 import no.bekk.dbscheduler.ui.model.InstanceStatus;
+import no.bekk.dbscheduler.ui.util.TaskData;
 import no.bekk.dbscheduler.ui.util.TaskDataPreview;
 
 /**
@@ -110,6 +111,6 @@ public class ExecutionPager {
         execution.getLastFailure(),
         execution.getConsecutiveFailures(),
         // getData() deserializes, so it is skipped when task data is hidden.
-        TaskDataPreview.of(showTaskData ? execution.getData() : null, showTaskData));
+        TaskDataPreview.of(showTaskData ? TaskData.read(execution) : null, showTaskData));
   }
 }

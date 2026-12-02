@@ -48,6 +48,7 @@ class SmokeTest {
     assertThat(context.containsBean("instanceService")).isTrue();
     assertThat(context.containsBean("executionPager")).isTrue();
     assertThat(context.containsBean("executionAdminController")).isTrue();
+    assertThat(context.containsBean("instanceActions")).isTrue();
   }
 
   @Test
@@ -156,38 +157,26 @@ class SmokeTest {
   }
 
   @Test
-  void deletingWithAStaleExecutionTimeIsRefused() {
+  void instanceActionsRefuseAStaleExecutionTime() {
     // Invoice emails are scheduled days ahead, so this one is still there and has not changed.
     ExecutionPage page =
         restTemplate.getForObject(
             baseUrl + "/db-scheduler-api/tasks/executions?taskName=send-invoice-email&status=all",
             ExecutionPage.class);
     ExecutionRow row = page.items().get(0);
+    String stale =
+        "taskName=send-invoice-email&id=%s&expectedExecutionTime=%s"
+            .formatted(row.taskInstance(), row.executionTime().minusSeconds(1));
 
-    ResponseEntity<Void> stale =
+    ResponseEntity<Void> delete =
         restTemplate.postForEntity(
-            baseUrl
-                + "/db-scheduler-api/tasks/delete?id=%s&name=%s&expectedExecutionTime=%s"
-                    .formatted(
-                        row.taskInstance(),
-                        "send-invoice-email",
-                        row.executionTime().minusSeconds(1)),
-            null,
-            Void.class);
-    ResponseEntity<Void> rescheduleStale =
+            baseUrl + "/db-scheduler-api/tasks/instance/delete?" + stale, null, Void.class);
+    ResponseEntity<Void> reschedule =
         restTemplate.postForEntity(
-            baseUrl
-                + "/db-scheduler-api/tasks/rerun?id=%s&name=%s&scheduleTime=%s&expectedExecutionTime=%s"
-                    .formatted(
-                        row.taskInstance(),
-                        "send-invoice-email",
-                        row.executionTime().plusSeconds(60),
-                        row.executionTime().minusSeconds(1)),
-            null,
-            Void.class);
+            baseUrl + "/db-scheduler-api/tasks/instance/reschedule?" + stale, null, Void.class);
 
-    assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(rescheduleStale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(delete.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(reschedule.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
   }
 
   // Regression test for

@@ -42,11 +42,8 @@ public class TaskAdminController {
 
   @PostMapping("/rerun")
   public void runNow(
-      @RequestParam String id,
-      @RequestParam String name,
-      @RequestParam Instant scheduleTime,
-      @RequestParam(required = false) Instant expectedExecutionTime) {
-    taskLogic.runTaskNow(id, name, scheduleTime, expectedExecutionTime);
+      @RequestParam String id, @RequestParam String name, @RequestParam Instant scheduleTime) {
+    taskLogic.runTaskNow(id, name, scheduleTime);
   }
 
   @PostMapping("/rerunGroup")
@@ -55,10 +52,7 @@ public class TaskAdminController {
   }
 
   @PostMapping("/delete")
-  public void deleteTaskNow(
-      @RequestParam String id,
-      @RequestParam String name,
-      @RequestParam(required = false) Instant expectedExecutionTime) {
-    taskLogic.deleteTask(id, name, expectedExecutionTime);
+  public void deleteTaskNow(@RequestParam String id, @RequestParam String name) {
+    taskLogic.deleteTask(id, name);
   }
 }

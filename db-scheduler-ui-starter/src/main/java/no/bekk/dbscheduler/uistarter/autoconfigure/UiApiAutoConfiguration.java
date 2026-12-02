@@ -36,6 +36,7 @@ import no.bekk.dbscheduler.ui.controller.TaskAdminController;
 import no.bekk.dbscheduler.ui.controller.TaskController;
 import no.bekk.dbscheduler.ui.service.ExecutionPager;
 import no.bekk.dbscheduler.ui.service.GroupRescheduler;
+import no.bekk.dbscheduler.ui.service.InstanceActions;
 import no.bekk.dbscheduler.ui.service.InstanceLogRepository;
 import no.bekk.dbscheduler.ui.service.InstanceService;
 import no.bekk.dbscheduler.ui.service.LogLogic;
@@ -175,8 +176,16 @@ public class UiApiAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   @ConditionalOnExpression(OVERVIEW_AND_WRITABLE)
-  ExecutionAdminController executionAdminController(GroupRescheduler groupRescheduler) {
-    return new ExecutionAdminController(groupRescheduler);
+  InstanceActions instanceActions(Scheduler scheduler) {
+    return new InstanceActions(scheduler, Clock.systemUTC());
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  @ConditionalOnExpression(OVERVIEW_AND_WRITABLE)
+  ExecutionAdminController executionAdminController(
+      GroupRescheduler groupRescheduler, InstanceActions instanceActions) {
+    return new ExecutionAdminController(groupRescheduler, instanceActions);
   }
 
   @Bean

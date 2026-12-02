@@ -22,6 +22,7 @@ import java.util.Optional;
 import no.bekk.dbscheduler.ui.model.InstanceDetail;
 import no.bekk.dbscheduler.ui.model.InstanceHistory;
 import no.bekk.dbscheduler.ui.model.InstanceStatus;
+import no.bekk.dbscheduler.ui.util.TaskData;
 
 /**
  * Builds the detail view of a single execution.
@@ -92,7 +93,7 @@ public class InstanceService {
         execution.getLastSuccess(),
         execution.getLastFailure(),
         execution.getConsecutiveFailures(),
-        showTaskData ? execution.getData() : null,
+        showTaskData ? TaskData.read(execution) : null,
         history(taskName, instanceId, execution.getLastFailure() != null));
   }
 

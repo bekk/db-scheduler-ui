@@ -25,17 +25,30 @@ public final class TaskDataPreview {
 
   private TaskDataPreview() {}
 
-  /** Compact JSON of {@code data}, cut to {@value #MAX_LENGTH} characters; null when hidden. */
+  /**
+   * Compact JSON of {@code data}, cut to {@value #MAX_LENGTH} characters; null when hidden. Data
+   * that Jackson cannot write, e.g. a Java-serialized class without getters, falls back to its
+   * {@code toString()}, or its class name when that is Object's default.
+   */
   public static String of(Object data, boolean show) {
     if (!show || data == null) {
       return null;
+    }
+    if (data == TaskData.UNREADABLE) {
+      return TaskData.UNREADABLE;
     }
     String text;
     try {
       text = MAPPER.writeValueAsString(data);
     } catch (JsonProcessingException | RuntimeException e) {
-      text = String.valueOf(data);
+      text = describe(data);
     }
     return text.length() > MAX_LENGTH ? text.substring(0, MAX_LENGTH) + "…" : text;
+  }
+
+  private static String describe(Object data) {
+    String text = String.valueOf(data);
+    String objectDefault = data.getClass().getName() + "@" + Integer.toHexString(data.hashCode());
+    return text.equals(objectDefault) ? data.getClass().getSimpleName() : text;
   }
 }

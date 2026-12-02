@@ -49,18 +49,8 @@ public class TaskLogic {
   }
 
   public void runTaskNow(String taskId, String taskName, Instant scheduleTime) {
-    runTaskNow(taskId, taskName, scheduleTime, null);
-  }
-
-  /**
-   * @param expectedExecutionTime the execution time the client showed, if it wants the call refused
-   *     when the execution has changed since
-   */
-  public void runTaskNow(
-      String taskId, String taskName, Instant scheduleTime, Instant expectedExecutionTime) {
     Optional<ScheduledExecution<Object>> scheduledExecutionOpt =
         scheduler.getScheduledExecution(TaskInstanceId.of(taskName, taskId));
-    scheduledExecutionOpt.ifPresent(e -> requireUnchanged(e, expectedExecutionTime));
 
     if (scheduledExecutionOpt.isPresent() && !scheduledExecutionOpt.get().isPicked()) {
       scheduler.reschedule(
@@ -93,40 +83,16 @@ public class TaskLogic {
   }
 
   public void deleteTask(String taskId, String taskName) {
-    deleteTask(taskId, taskName, null);
-  }
-
-  /**
-   * @param expectedExecutionTime the execution time the client showed, if it wants the call refused
-   *     when the execution has changed since
-   */
-  public void deleteTask(String taskId, String taskName, Instant expectedExecutionTime) {
     Optional<ScheduledExecution<Object>> scheduledExecutionOpt =
         scheduler.getScheduledExecution(TaskInstanceId.of(taskName, taskId));
 
     if (scheduledExecutionOpt.isPresent()) {
-      requireUnchanged(scheduledExecutionOpt.get(), expectedExecutionTime);
       TaskInstanceId taskInstance = scheduledExecutionOpt.get().getTaskInstance();
       scheduler.cancel(taskInstance);
     } else {
       throw new ResponseStatusException(
           HttpStatus.NOT_FOUND,
           "No ScheduledExecution found for taskName: " + taskName + ", taskId: " + taskId);
-    }
-  }
-
-  /**
-   * Refuses with 409 Conflict when the execution is running or has another execution time than the
-   * client showed: it has run, failed or been rescheduled since. There is still a short window
-   * before the update itself, which only checks that the execution is not running.
-   */
-  static void requireUnchanged(ScheduledExecution<?> execution, Instant expectedExecutionTime) {
-    if (expectedExecutionTime == null) {
-      return;
-    }
-    if (execution.isPicked() || !expectedExecutionTime.equals(execution.getExecutionTime())) {
-      throw new ResponseStatusException(
-          HttpStatus.CONFLICT, "The execution has changed since it was loaded");
     }
   }
 

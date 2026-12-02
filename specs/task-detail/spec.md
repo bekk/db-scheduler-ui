@@ -209,16 +209,16 @@ join later (e.g. delete all).
 ### Instance actions
 
 In the expanded details: **Rerun now**, **Change time…** (a popover with the browser's
-date-time field to the second, prefilled with the current execution time; it goes through the
-existing `POST /tasks/rerun` with `scheduleTime`, as the Scheduled page's "Update execution
-time" did) and **Delete**.
+date-time field to the second, prefilled with the current execution time) and **Delete**.
 
-All three send the execution time the details show as `expectedExecutionTime`. The server
-refuses with **409** when the execution is running or its execution time differs: it has run,
-failed or been rescheduled since the user looked at it. The details then say so and refresh
-instead of acting. The parameter is optional, so the Scheduled page is unchanged. The check
-and the update are separate statements, since db-scheduler's `tryReschedule` and `cancel`
-only condition on `picked`; making it atomic needs an expected-time condition in db-scheduler.
+They use their own endpoints, `POST /tasks/instance/reschedule` (with `executionTime`, or now
+when left out) and `POST /tasks/instance/delete`, so the Scheduled page's `/tasks/rerun` and
+`/tasks/delete` stay as they were. Both take the execution time the details show as a required
+`expectedExecutionTime`. The server refuses with **409** when the execution is running or its
+execution time differs (it has run, failed or been rescheduled since the user looked at it),
+and 404 when it is gone; the details then say so and refresh instead of acting. The check and
+the update are separate statements, since db-scheduler's `tryReschedule` and `cancel` only
+condition on `picked`; making it atomic needs an expected-time condition in db-scheduler.
 
 ### Rerun all failed
 
@@ -238,7 +238,7 @@ only condition on `picked`; making it atomic needs an expected-time condition in
 
 ### Per instance
 
-Unchanged instance actions (rerun / delete), now addressed by id. **Rerun** in the details gets the
+Instance actions (rerun / delete) as above, addressed by id. **Rerun** in the details gets the
 same reset-warning copy. This resolves `../future_features.md` *Rerun silently clears the
 failure history*; remove that entry.
 

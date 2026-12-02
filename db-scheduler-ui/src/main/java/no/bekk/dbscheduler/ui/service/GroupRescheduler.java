@@ -22,13 +22,15 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Reschedules many of a task's executions to now, batch by batch, without loading them all.
  * Executions picked or removed in the meantime are skipped.
  *
- * <p>Rescheduling moves an execution to now, which can be further along the walk; it is recognised
- * there by its new execution time and not counted twice.
+ * <p>Rescheduling moves an execution to now. The walk covers executions after now first, then those
+ * before it, so a moved execution is behind the first walk and outside the second and is not met
+ * again.
  */
 public class GroupRescheduler {
 
@@ -57,7 +59,7 @@ public class GroupRescheduler {
     Instant cutoff = requestedCutoff.isAfter(rerunAt) ? rerunAt : requestedCutoff;
     return rescheduleAll(
         taskName,
-        ScheduledExecutionsFilter.all().withPicked(false).withFailing(true),
+        () -> ScheduledExecutionsFilter.all().withPicked(false).withFailing(true),
         rerunAt,
         execution ->
             execution.getLastFailure() != null && execution.getLastFailure().isBefore(cutoff));
@@ -74,7 +76,7 @@ public class GroupRescheduler {
     // already run once for it.
     return rescheduleAll(
         taskName,
-        ScheduledExecutionsFilter.all().withPicked(false),
+        () -> ScheduledExecutionsFilter.all().withPicked(false),
         runAt,
         execution -> !ranSince(execution, runAt));
   }
@@ -96,10 +98,26 @@ public class GroupRescheduler {
 
   private int rescheduleAll(
       String taskName,
-      ScheduledExecutionsFilter filter,
+      Supplier<ScheduledExecutionsFilter> filter,
       Instant runAt,
       Predicate<ScheduledExecution<Object>> eligible) {
-    ExecutionTimeAndId after = ExecutionPager.START;
+    ExecutionTimeAndId at = new ExecutionTimeAndId(runAt, "");
+    return walk(taskName, filter.get(), at, null, runAt, eligible)
+        + walk(taskName, filter.get(), ExecutionPager.START, at, runAt, eligible);
+  }
+
+  /** Reschedules eligible executions after {@code from}, and before {@code until} if given. */
+  private int walk(
+      String taskName,
+      ScheduledExecutionsFilter filter,
+      ExecutionTimeAndId from,
+      ExecutionTimeAndId until,
+      Instant runAt,
+      Predicate<ScheduledExecution<Object>> eligible) {
+    if (until != null) {
+      filter.before(until);
+    }
+    ExecutionTimeAndId after = from;
     int rescheduled = 0;
 
     while (true) {
@@ -107,7 +125,7 @@ public class GroupRescheduler {
           scheduler.getScheduledExecutionsForTask(
               taskName, Object.class, filter.after(after).limit(batchSize));
       for (ScheduledExecution<Object> execution : batch) {
-        // Moved here by this call already, and reached again further along the walk.
+        // Already at now, e.g. moved by this call; nothing to do.
         boolean alreadyMoved = execution.getExecutionTime().equals(runAt);
         if (!alreadyMoved
             && eligible.test(execution)

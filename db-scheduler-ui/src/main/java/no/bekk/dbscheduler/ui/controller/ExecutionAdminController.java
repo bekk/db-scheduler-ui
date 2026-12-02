@@ -16,6 +16,7 @@ package no.bekk.dbscheduler.ui.controller;
 import java.time.Instant;
 import no.bekk.dbscheduler.ui.model.RescheduledResponse;
 import no.bekk.dbscheduler.ui.service.GroupRescheduler;
+import no.bekk.dbscheduler.ui.service.InstanceActions;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,9 +30,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class ExecutionAdminController {
 
   private final GroupRescheduler groupRescheduler;
+  private final InstanceActions instanceActions;
 
-  public ExecutionAdminController(GroupRescheduler groupRescheduler) {
+  public ExecutionAdminController(
+      GroupRescheduler groupRescheduler, InstanceActions instanceActions) {
     this.groupRescheduler = groupRescheduler;
+    this.instanceActions = instanceActions;
   }
 
   /**
@@ -48,5 +52,27 @@ public class ExecutionAdminController {
   @PostMapping("/runAll")
   public RescheduledResponse runAll(@RequestParam String taskName) {
     return new RescheduledResponse(groupRescheduler.runAllNow(taskName));
+  }
+
+  /**
+   * Moves one execution to {@code executionTime}, or to now when it is left out. 409 when it has
+   * changed since the client showed {@code expectedExecutionTime}.
+   */
+  @PostMapping("/instance/reschedule")
+  public void rescheduleInstance(
+      @RequestParam String taskName,
+      @RequestParam String id,
+      @RequestParam Instant expectedExecutionTime,
+      @RequestParam(required = false) Instant executionTime) {
+    instanceActions.reschedule(taskName, id, expectedExecutionTime, executionTime);
+  }
+
+  /** Deletes one execution. 409 when it has changed since the client showed it. */
+  @PostMapping("/instance/delete")
+  public void deleteInstance(
+      @RequestParam String taskName,
+      @RequestParam String id,
+      @RequestParam Instant expectedExecutionTime) {
+    instanceActions.delete(taskName, id, expectedExecutionTime);
   }
 }

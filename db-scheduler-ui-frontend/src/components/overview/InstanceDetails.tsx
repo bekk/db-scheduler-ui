@@ -37,8 +37,10 @@ import JsonViewer from 'src/components/common/JsonViewer';
 import { InstanceTimeline } from 'src/components/overview/InstanceTimeline';
 import { useInstanceDetail } from 'src/hooks/useInstanceDetail';
 import { InstanceDetail, InstanceRun } from 'src/models/InstanceDetail';
-import deleteTask from 'src/services/deleteTask';
-import runTask from 'src/services/runTask';
+import {
+  deleteInstance,
+  rescheduleInstance,
+} from 'src/services/instanceActions';
 import { StaleExecutionError } from 'src/services/StaleExecutionError';
 import colors from 'src/styles/colors';
 import { dateFormatText } from 'src/utils/dateFormatText';
@@ -297,6 +299,9 @@ const Actions: React.FC<{
     return null;
   }
 
+  // What the actions check against: the server refuses them if the execution has moved on.
+  const shownTime = instance.executionTime ?? '';
+
   const act = async (
     run: () => Promise<void>,
     message: string,
@@ -336,13 +341,7 @@ const Actions: React.FC<{
         isDisabled={busy || instance.picked}
         onClick={() =>
           act(
-            () =>
-              runTask(
-                instance.id,
-                instance.taskName,
-                undefined,
-                instance.executionTime,
-              ),
+            () => rescheduleInstance(instance.taskName, instance.id, shownTime),
             'Rerun scheduled',
             onDone,
           )
@@ -356,12 +355,7 @@ const Actions: React.FC<{
         onSet={(at) =>
           act(
             () =>
-              runTask(
-                instance.id,
-                instance.taskName,
-                at,
-                instance.executionTime,
-              ),
+              rescheduleInstance(instance.taskName, instance.id, shownTime, at),
             'Execution time updated',
             onDone,
           )
@@ -416,11 +410,7 @@ const Actions: React.FC<{
                   setConfirmingDelete(false);
                   act(
                     () =>
-                      deleteTask(
-                        instance.id,
-                        instance.taskName,
-                        instance.executionTime,
-                      ),
+                      deleteInstance(instance.taskName, instance.id, shownTime),
                     'Instance deleted',
                     onDeleted,
                   );

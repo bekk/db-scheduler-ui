@@ -2,6 +2,7 @@ package no.bekk.dbscheduler.ui.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.Serializable;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -32,5 +33,28 @@ class TaskDataPreviewTest {
     String preview = TaskDataPreview.of(Map.of("text", "x".repeat(500)), true);
 
     assertThat(preview).hasSize(101).startsWith("{\"text\":\"xxx").endsWith("…");
+  }
+
+  @Test
+  void javaSerializableRecord_isJsonOfItsComponents() {
+    assertThat(TaskDataPreview.of(new Invoice(42, 12.5), true))
+        .isEqualTo("{\"customerId\":42,\"amount\":12.5}");
+  }
+
+  @Test
+  void withoutGettersOrToString_isTheClassName() {
+    assertThat(TaskDataPreview.of(new Opaque(), true)).isEqualTo("Opaque");
+  }
+
+  @Test
+  void unreadable_isShownAsIs() {
+    assertThat(TaskDataPreview.of(TaskData.UNREADABLE, true)).isEqualTo(TaskData.UNREADABLE);
+  }
+
+  record Invoice(int customerId, double amount) implements Serializable {}
+
+  static class Opaque implements Serializable {
+    @SuppressWarnings("unused")
+    private final int secret = 1;
   }
 }

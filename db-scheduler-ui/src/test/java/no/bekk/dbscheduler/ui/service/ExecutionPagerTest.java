@@ -24,8 +24,10 @@ import no.bekk.dbscheduler.ui.model.ExecutionStatusFilter;
 import no.bekk.dbscheduler.ui.model.InstanceStatus;
 import no.bekk.dbscheduler.ui.testsupport.ScheduledTasksTable;
 import no.bekk.dbscheduler.ui.testsupport.TestDatabase;
+import no.bekk.dbscheduler.ui.util.TaskData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 class ExecutionPagerTest {
 
@@ -240,6 +242,26 @@ class ExecutionPagerTest {
       }
     }
     throw new AssertionError("Paging did not end after 100 pages; collected " + ids.subList(0, 5));
+  }
+
+  @Test
+  void unreadableTaskData_doesNotFailThePage() {
+    schedule("ok", NOW.plusSeconds(10));
+    schedule("corrupt", NOW.plusSeconds(20));
+    // As after a change to the data class that Java serialization cannot read back.
+    new JdbcTemplate(dataSource)
+        .update(
+            "update scheduled_tasks set task_data = ? where task_instance = ?",
+            new byte[] {1, 2, 3},
+            "corrupt");
+
+    List<ExecutionRow> rows = pager().page(TASK, ALL, null, null, null).items();
+
+    assertThat(rows)
+        .extracting(ExecutionRow::taskDataPreview)
+        .last()
+        .isEqualTo(TaskData.UNREADABLE);
+    assertThat(rows).hasSize(2);
   }
 
   private void schedule(String id, Instant time) {

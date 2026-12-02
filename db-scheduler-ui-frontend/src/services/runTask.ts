@@ -11,44 +11,31 @@
  * express or implied. See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { StaleExecutionError } from 'src/services/StaleExecutionError';
-
 const API_BASE_URL: string =
   (import.meta.env.VITE_API_BASE_URL as string) ??
   window.location.origin + (window.CONTEXT_PATH || '') + '/db-scheduler-api';
 
-/**
- * @param expectedExecutionTime the execution time as the server sent it; when given, the server
- * refuses with 409 if the execution has changed since.
- */
-const runTask = async (
-  id: string,
-  name: string,
-  scheduleTime?: Date,
-  expectedExecutionTime?: string | null,
-) => {
+const runTask = async (id: string, name: string, scheduleTime?:Date) => {
+
   const queryParams = new URLSearchParams();
 
   queryParams.append('id', id);
   queryParams.append('name', name);
   if (scheduleTime) {
-    queryParams.append('scheduleTime', scheduleTime.toISOString());
+      queryParams.append('scheduleTime', scheduleTime.toISOString());
   } else {
-    queryParams.append('scheduleTime', new Date().toISOString());
+      queryParams.append('scheduleTime', new Date().toISOString());
   }
 
-  if (expectedExecutionTime) {
-    queryParams.append('expectedExecutionTime', expectedExecutionTime);
-  }
-
-  const response = await fetch(`${API_BASE_URL}/tasks/rerun?${queryParams}`, {
-    method: 'POST',
-  });
+  const response = await fetch(
+    `${API_BASE_URL}/tasks/rerun?${queryParams}`,
+    {
+      method: 'POST',
+    },
+  );
 
   if (response.status == 401) {
     document.location.href = '/db-scheduler';
-  } else if (response.status == 409) {
-    throw new StaleExecutionError();
   } else if (!response.ok) {
     throw new Error(`Error executing task. Status: ${response.statusText}`);
   }
