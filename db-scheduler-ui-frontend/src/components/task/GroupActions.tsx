@@ -19,16 +19,20 @@ import {
   AlertDialogHeader,
   AlertDialogOverlay,
   Button,
+  Flex,
   Menu,
   MenuButton,
   MenuItem,
   MenuList,
+  Progress,
+  Text,
   useToast,
 } from '@chakra-ui/react';
 import { ChevronDownIcon } from '@chakra-ui/icons';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { rerunFailed } from 'src/services/rerunFailed';
 import { runAll } from 'src/services/runAll';
+import { StillRunningError } from 'src/services/StillRunningError';
 import { getReadonly } from 'src/utils/config';
 
 interface GroupAction {
@@ -39,6 +43,8 @@ interface GroupAction {
   title: string;
   body: string;
   confirm: string;
+  /** Shown next to the progress bar while it runs. */
+  busyText: string;
   color: 'red' | 'blue';
   call: () => Promise<{ rescheduled: number }>;
 }
@@ -55,7 +61,7 @@ export const GroupActions: React.FC<{
   onDone: () => void;
 }> = ({ taskName, failing, runnable, onDone }) => {
   const [confirming, setConfirming] = useState<GroupAction | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<GroupAction | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const toast = useToast();
 
@@ -71,6 +77,7 @@ export const GroupActions: React.FC<{
       title: 'Rerun failed instances',
       body: `Rerun all ${failing.toLocaleString()} failing instances of ${taskName}, not only the ones loaded. This resets their failure counts and last-failure times.`,
       confirm: 'Rerun',
+      busyText: 'Rerunning failed instances',
       color: 'blue',
       // The confirming moment, so instances that fail again after it are not rerun twice.
       call: () => rerunFailed(taskName, new Date()),
@@ -82,6 +89,7 @@ export const GroupActions: React.FC<{
       title: 'Run all upcoming instances now',
       body: `Move every instance of ${taskName} that is due later to now, not only the ones loaded, so they run as soon as the scheduler picks them up. Instances already due are left as they are; they run anyway.`,
       confirm: 'Run all',
+      busyText: 'Moving upcoming instances to now',
       color: 'blue',
       call: () => runAll(taskName),
     },
@@ -89,7 +97,7 @@ export const GroupActions: React.FC<{
 
   const run = async (action: GroupAction) => {
     setConfirming(null);
-    setBusy(true);
+    setBusy(action);
     try {
       const { rescheduled } = await action.call();
       toast({
@@ -101,15 +109,24 @@ export const GroupActions: React.FC<{
       });
       onDone();
     } catch (error) {
+      if (error instanceof StillRunningError) {
+        toast({ title: error.message, status: 'warning', duration: 8000 });
+        onDone();
+        return;
+      }
       toast({
         title: error instanceof Error ? error.message : 'Action failed',
         status: 'error',
         duration: 5000,
       });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+
+  if (busy) {
+    return <Busy text={busy.busyText} />;
+  }
 
   return (
     <>
@@ -120,7 +137,6 @@ export const GroupActions: React.FC<{
           variant="outline"
           bgColor="white"
           rightIcon={<ChevronDownIcon />}
-          isLoading={busy}
         >
           Group actions
         </MenuButton>
@@ -168,5 +184,34 @@ export const GroupActions: React.FC<{
         </AlertDialogOverlay>
       </AlertDialog>
     </>
+  );
+};
+
+// Large tasks take minutes; a moving bar and a clock show it is still working.
+const Busy: React.FC<{ text: string }> = ({ text }) => {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(
+      () => setSeconds(Math.floor((Date.now() - started) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <Flex
+      direction="column"
+      gap={1}
+      minW="14rem"
+      role="status"
+      title="Large tasks can take several minutes."
+    >
+      <Text fontSize="sm">
+        {text}… {Math.floor(seconds / 60)}:
+        {String(seconds % 60).padStart(2, '0')}
+      </Text>
+      <Progress size="xs" isIndeterminate borderRadius="sm" />
+    </Flex>
   );
 };

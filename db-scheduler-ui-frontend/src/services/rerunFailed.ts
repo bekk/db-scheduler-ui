@@ -11,6 +11,11 @@
  * express or implied. See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import {
+  isProxyTimeout,
+  StillRunningError,
+} from 'src/services/StillRunningError';
+
 const API_BASE_URL: string =
   (import.meta.env.VITE_API_BASE_URL as string) ??
   window.location.origin + (window.CONTEXT_PATH || '') + '/db-scheduler-api';
@@ -36,6 +41,8 @@ export const rerunFailed = async (
   if (response.status === 401) {
     document.location.href = '/db-scheduler';
     throw new Error('Unauthorized');
+  } else if (isProxyTimeout(response)) {
+    throw new StillRunningError();
   } else if (!response.ok) {
     throw new Error(
       `Error rerunning failed executions. Status: ${response.statusText}`,

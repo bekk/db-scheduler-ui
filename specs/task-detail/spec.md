@@ -208,6 +208,10 @@ join later (e.g. delete all).
   says how many were moved. Disabled when every instance is running.
 - **`Rerun all N failed…`**, below.
 
+While an action runs, the menu is replaced by its name, a running clock and an indeterminate
+progress bar; a large task can take minutes in one request. A 502/504 from a proxy that gave up
+waiting is shown as "still running" (the server carries on) rather than as a failure.
+
 ### Instance actions
 
 In the expanded details: **Rerun now**, **Change time…** (a popover with the browser's
