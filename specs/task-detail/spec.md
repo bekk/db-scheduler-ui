@@ -202,8 +202,10 @@ names its scope and count, opens a confirmation, and acts on every matching inst
 not only the loaded rows. An item with nothing to act on stays visible but disabled. More can
 join later (e.g. delete all).
 
-- **`Run all N now…`**, where N is the instances not running. Moves them all to now
-  (`POST /tasks/runAll`).
+- **`Run all upcoming now…`**. Moves every instance that is due later and not running to now
+  (`POST /tasks/runAll`). Instances already due are left as they are; the scheduler runs them
+  anyway. No count: db-scheduler's task summary does not count instances due later. The toast
+  says how many were moved. Disabled when every instance is running.
 - **`Rerun all N failed…`**, below.
 
 ### Instance actions
@@ -282,9 +284,11 @@ ExecutionRow {
 ?taskName=<required>   →   { rescheduled: int }
 ```
 
-Same walk as `rerunFailed` (both in `GroupRescheduler`), over `withPicked(false)` and with no
-cutoff: every execution not running is moved to now through `tryReschedule`. Absent under
-`read-only=true`.
+Same walk as `rerunFailed` (both in `GroupRescheduler`), over `withPicked(false)`, but starting
+at now rather than at the beginning: every execution due later and not running is moved to now
+through `tryReschedule`. A moved execution lands behind the walk and is not read again. The
+scheduler may run one and give it a next time ahead of the walk, so executions whose last
+success or failure is at or after the call's start are skipped. Absent under `read-only=true`.
 
 ### `POST /db-scheduler-api/tasks/rerunFailed`
 
@@ -297,8 +301,8 @@ On `TaskAdminController`, so it is absent under `read-only=true`.
 Pages `withPicked(false).withFailing(true)` in ascending batches (e.g. 500), keeping rows whose
 `last_failure` is before the cutoff. Each goes through `tryReschedule(instance, rerunAt)`, with
 `rerunAt` taken once per call. The client's cutoff is clamped to `rerunAt`, so a client clock running ahead of the server cannot let one call rerun an execution that failed again meanwhile. That skips rows picked or gone meanwhile; it returns false rather
-than throwing. Rows already at `rerunAt` were moved there by this call and are skipped when the walk
-reaches them again. The legacy `/tasks/rerunGroup` stays untouched for the Scheduled page.
+than throwing. A rerun clears the failure state, so a rescheduled row no longer matches the
+filter and the walk does not meet it again. The legacy `/tasks/rerunGroup` stays untouched for the Scheduled page.
 
 ### `/tasks/instance`
 

@@ -137,15 +137,15 @@ class GroupReschedulerTest {
   }
 
   @Test
-  void runAll_movesEveryUnpickedExecutionToNow() {
+  void runAll_movesEveryUnpickedLaterExecutionToNow() {
     schedule("past", NOW.minus(Duration.ofHours(1)));
     schedule("future", NOW.plus(Duration.ofDays(2)));
     failing("failing", NOW.plus(Duration.ofMinutes(30)));
     schedule("picked", NOW.plus(Duration.ofHours(1)));
     ScheduledTasksTable.markPicked(dataSource, TASK, "picked");
 
-    assertThat(rerunner(client, 3).runAllNow(TASK)).isEqualTo(3);
-    assertThat(executionTime("past")).isEqualTo(NOW);
+    assertThat(rerunner(client, 3).runAllNow(TASK)).isEqualTo(2);
+    assertThat(executionTime("past")).isEqualTo(NOW.minus(Duration.ofHours(1)));
     assertThat(executionTime("future")).isEqualTo(NOW);
     assertThat(executionTime("failing")).isEqualTo(NOW);
     assertThat(executionTime("picked")).isEqualTo(NOW.plus(Duration.ofHours(1)));
@@ -153,13 +153,12 @@ class GroupReschedulerTest {
 
   @Test
   void runAll_manyAcrossBatches_eachCountedOnce() {
-    // Overdue rows move forward to now and are met again further along the walk.
     for (int i = 0; i < 8; i++) {
       schedule("past-" + i, NOW.minus(Duration.ofMinutes(10 + i)));
       schedule("future-" + i, NOW.plus(Duration.ofMinutes(10 + i)));
     }
 
-    assertThat(rerunner(client, 3).runAllNow(TASK)).isEqualTo(16);
+    assertThat(rerunner(client, 3).runAllNow(TASK)).isEqualTo(8);
   }
 
   @Test
@@ -187,8 +186,8 @@ class GroupReschedulerTest {
                   return result;
                 });
 
-    assertThat(rerunner(counting, 3).runAllNow(TASK)).isEqualTo(16);
-    assertThat(read).hasValue(16);
+    assertThat(rerunner(counting, 3).runAllNow(TASK)).isEqualTo(8);
+    assertThat(read).hasValue(8);
   }
 
   @Test
@@ -210,7 +209,7 @@ class GroupReschedulerTest {
   @Test
   void runAll_clockFinerThanTheDatabase_eachCountedOnce() {
     for (int i = 0; i < 8; i++) {
-      schedule("past-" + i, NOW.minus(Duration.ofMinutes(10 + i)));
+      schedule("future-" + i, NOW.plus(Duration.ofMinutes(10 + i)));
     }
     Clock nanos = Clock.fixed(NOW.plusNanos(123_456_789), ZoneOffset.UTC);
 

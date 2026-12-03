@@ -22,15 +22,13 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 /**
  * Reschedules many of a task's executions to now, batch by batch, without loading them all.
  * Executions picked or removed in the meantime are skipped.
  *
- * <p>Rescheduling moves an execution to now. The walk covers executions after now first, then those
- * before it, so a moved execution is behind the first walk and outside the second and is not met
- * again.
+ * <p>No execution is read twice: a rerun execution is no longer failing and drops out of the rerun
+ * walk, and run all walks forward from now, so an execution it moves to now is behind it.
  */
 public class GroupRescheduler {
 
@@ -59,14 +57,16 @@ public class GroupRescheduler {
     Instant cutoff = requestedCutoff.isAfter(rerunAt) ? rerunAt : requestedCutoff;
     return rescheduleAll(
         taskName,
-        () -> ScheduledExecutionsFilter.all().withPicked(false).withFailing(true),
+        ScheduledExecutionsFilter.all().withPicked(false).withFailing(true),
+        ExecutionPager.START,
         rerunAt,
         execution ->
             execution.getLastFailure() != null && execution.getLastFailure().isBefore(cutoff));
   }
 
   /**
-   * Runs every execution of the task that is not running now.
+   * Runs every execution of the task that is due later and not running. Those already due are left
+   * as they are; the scheduler runs them anyway.
    *
    * @return how many executions were rescheduled
    */
@@ -76,13 +76,13 @@ public class GroupRescheduler {
     // already run once for it.
     return rescheduleAll(
         taskName,
-        () -> ScheduledExecutionsFilter.all().withPicked(false),
+        ScheduledExecutionsFilter.all().withPicked(false),
+        new ExecutionTimeAndId(runAt, ""),
         runAt,
         execution -> !ranSince(execution, runAt));
   }
 
-  // Milliseconds: the database may keep less precision than the clock, and moved executions are
-  // recognised by an exact match with this time.
+  // Milliseconds: the database may keep less precision than the clock.
   private Instant now() {
     return clock.instant().truncatedTo(ChronoUnit.MILLIS);
   }
@@ -96,27 +96,13 @@ public class GroupRescheduler {
     return time != null && !time.isBefore(since);
   }
 
+  /** Reschedules eligible executions after {@code from} to {@code runAt}. */
   private int rescheduleAll(
-      String taskName,
-      Supplier<ScheduledExecutionsFilter> filter,
-      Instant runAt,
-      Predicate<ScheduledExecution<Object>> eligible) {
-    ExecutionTimeAndId at = new ExecutionTimeAndId(runAt, "");
-    return walk(taskName, filter.get(), at, null, runAt, eligible)
-        + walk(taskName, filter.get(), ExecutionPager.START, at, runAt, eligible);
-  }
-
-  /** Reschedules eligible executions after {@code from}, and before {@code until} if given. */
-  private int walk(
       String taskName,
       ScheduledExecutionsFilter filter,
       ExecutionTimeAndId from,
-      ExecutionTimeAndId until,
       Instant runAt,
       Predicate<ScheduledExecution<Object>> eligible) {
-    if (until != null) {
-      filter.before(until);
-    }
     ExecutionTimeAndId after = from;
     int rescheduled = 0;
 
@@ -125,10 +111,7 @@ public class GroupRescheduler {
           scheduler.getScheduledExecutionsForTask(
               taskName, Object.class, filter.after(after).limit(batchSize));
       for (ScheduledExecution<Object> execution : batch) {
-        // Already at now, e.g. moved by this call; nothing to do.
-        boolean alreadyMoved = execution.getExecutionTime().equals(runAt);
-        if (!alreadyMoved
-            && eligible.test(execution)
+        if (eligible.test(execution)
             && scheduler.tryReschedule(execution.getTaskInstance(), runAt)) {
           rescheduled++;
         }
