@@ -16,13 +16,16 @@ package no.bekk.dbscheduler.ui.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.kagkarlsson.scheduler.TaskSummary;
+import com.github.kagkarlsson.scheduler.task.ExecutionComplete;
 import com.github.kagkarlsson.scheduler.task.Task;
 import com.github.kagkarlsson.scheduler.task.helper.ScheduleAndData;
 import com.github.kagkarlsson.scheduler.task.helper.Tasks;
+import com.github.kagkarlsson.scheduler.task.schedule.Schedule;
 import com.github.kagkarlsson.scheduler.task.schedule.Schedules;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.Supplier;
 import no.bekk.dbscheduler.ui.model.OverviewTask;
 import no.bekk.dbscheduler.ui.model.OverviewTaskStatus;
 import no.bekk.dbscheduler.ui.testsupport.StubSchedulerClient;
@@ -83,6 +86,7 @@ class OverviewServiceTest {
             task -> {
               assertThat(task.taskName()).isEqualTo("heartbeat");
               assertThat(task.recurring()).isTrue();
+              assertThat(task.schedule()).isEqualTo("every 1h");
               assertThat(task.worstStatus()).isEqualTo(OverviewTaskStatus.SCHEDULED);
             });
   }
@@ -101,6 +105,7 @@ class OverviewServiceTest {
             task -> {
               assertThat(task.taskName()).isEqualTo("manual");
               assertThat(task.recurring()).isFalse();
+              assertThat(task.schedule()).isNull();
               assertThat(task.instanceCount()).isZero();
               assertThat(task.worstStatus()).isEqualTo(OverviewTaskStatus.DORMANT);
             });
@@ -118,6 +123,54 @@ class OverviewServiceTest {
   }
 
   @Test
+  void getOverviewTasks_leavesScheduleUnsetWhenACustomScheduleCannotDescribeItself() {
+    StubSchedulerClient scheduler =
+        new StubSchedulerClient(
+            List.of(
+                summary("blank", 1, 0, 0, 1, NOW, null, null, 0),
+                summary("throws", 1, 0, 0, 1, NOW, null, null, 0)));
+
+    List<OverviewTask> tasks =
+        new OverviewService(
+                scheduler,
+                List.of(
+                    recurringTask("blank", describedAs(() -> null)),
+                    recurringTask(
+                        "throws",
+                        describedAs(
+                            () -> {
+                              throw new IllegalStateException("no description");
+                            }))))
+            .getOverviewTasks();
+
+    assertThat(tasks)
+        .hasSize(2)
+        .allSatisfy(
+            task -> {
+              assertThat(task.recurring()).isTrue();
+              assertThat(task.schedule()).isNull();
+            });
+  }
+
+  @Test
+  void getOverviewTasks_leavesScheduleUnsetForRecurringTasksWithPersistentSchedule() {
+    StubSchedulerClient scheduler =
+        new StubSchedulerClient(List.of(summary("dynamic", 2, 0, 0, 2, NOW, null, null, 0)));
+
+    List<OverviewTask> tasks =
+        new OverviewService(scheduler, List.of(recurringWithPersistentScheduleTask("dynamic")))
+            .getOverviewTasks();
+
+    assertThat(tasks)
+        .singleElement()
+        .satisfies(
+            task -> {
+              assertThat(task.recurring()).isTrue();
+              assertThat(task.schedule()).isNull();
+            });
+  }
+
+  @Test
   void getOverviewTasks_degradesWhenTaskDefinitionsAreUnavailable() {
     StubSchedulerClient scheduler =
         new StubSchedulerClient(List.of(summary("unknown", 1, 0, 0, 1, NOW, null, null, 0)));
@@ -130,13 +183,38 @@ class OverviewServiceTest {
             task -> {
               assertThat(task.taskName()).isEqualTo("unknown");
               assertThat(task.recurring()).isNull();
+              assertThat(task.schedule()).isNull();
               assertThat(task.worstStatus()).isEqualTo(OverviewTaskStatus.SCHEDULED);
             });
   }
 
   private static Task<Void> recurringTask(String name) {
-    return Tasks.recurring(name, Schedules.fixedDelay(Duration.ofHours(1)))
-        .execute((taskInstance, executionContext) -> {});
+    return recurringTask(name, Schedules.fixedDelay(Duration.ofHours(1)));
+  }
+
+  private static Task<Void> recurringTask(String name, Schedule schedule) {
+    return Tasks.recurring(name, schedule).execute((taskInstance, executionContext) -> {});
+  }
+
+  /** An hourly schedule whose description comes from the given supplier. */
+  private static Schedule describedAs(Supplier<String> description) {
+    Schedule hourly = Schedules.fixedDelay(Duration.ofHours(1));
+    return new Schedule() {
+      @Override
+      public Instant getNextExecutionTime(ExecutionComplete executionComplete) {
+        return hourly.getNextExecutionTime(executionComplete);
+      }
+
+      @Override
+      public boolean isDeterministic() {
+        return hourly.isDeterministic();
+      }
+
+      @Override
+      public String describe() {
+        return description.get();
+      }
+    };
   }
 
   private static Task<Void> oneTimeTask(String name) {

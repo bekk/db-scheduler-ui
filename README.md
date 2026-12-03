@@ -29,7 +29,7 @@ dashboard for monitoring and basic administration of tasks.
 ### Prerequisites
 
 * An existing Spring Boot application, with [db-scheduler](https://github.com/kagkarlsson/db-scheduler)
-* Minimum db-scheduler version 16.12.0
+* Minimum db-scheduler version 17.3.0
 * Minimum Java 17 and SpringBoot 3.4 (or SpringBoot 4.0 for the Spring Boot 4 starter)
 
 ## Getting started
@@ -109,6 +109,15 @@ for full attribution.
 > **Migrating from `io.rocketbase.extension:db-scheduler-log-spring-boot-starter`:**
 > remove that dependency and rename `db-scheduler-log.*` properties to `db-scheduler-ui.log.*`.
 
+## Recommended index
+
+Per-task views page through one task's executions in execution-time order. db-scheduler's default
+schema has no index for that, so on large tables add one:
+
+```sql
+CREATE INDEX st_task_time_idx ON scheduled_tasks (task_name, execution_time, task_instance);
+```
+
 ## How it works
 
 db-scheduler-ui adds a REST-api package that has a bundled frontend application.
@@ -116,6 +125,32 @@ Springboot is used to configure beans and handle dependencies within the library
 The user interface makes calls to the scheduler-client, where it can fetch, delete, run, and reschedule tasks.
 These tasks are then shown in the web application.
 An optional log module can also be added, making it possible to view the history of all your task executions.
+
+### Group actions
+
+The task page's **Group actions** menu acts on every matching instance of the task, not only the
+rows on screen. Running instances are never touched.
+
+- **Run all upcoming now** moves every instance that is due later to now. Instances already due
+  are left as they are, since the scheduler will run them anyway.
+- **Rerun all failed** moves every failing instance to now. This resets each instance's failure
+  count and last-failure time.
+
+Instances are read 500 at a time in execution-time order and rescheduled one by one, so a large
+task (hundreds of thousands of instances) takes a while: one `UPDATE` per instance, in a single
+request. The [recommended index](#recommended-index) keeps each batch cheap.
+
+Each instance is handled at most once per click:
+
+- *Run all upcoming* walks forward from now, and moves each instance back to now, behind the
+  walk.
+- *Rerun all failed* only includes instances whose last failure is before the click. A rerun
+  clears the failure, and an instance that fails again gets a later one.
+- If the scheduler runs a moved instance and schedules its next run further ahead, the walk may
+  reach it again. Instances whose last success or failure is after the click are skipped.
+
+There is no lock across the walk. An instance picked by the scheduler or deleted meanwhile is
+skipped, and the confirmation toast reports how many were actually rescheduled.
 
 ## Configuration
 

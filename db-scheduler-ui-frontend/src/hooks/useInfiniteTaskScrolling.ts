@@ -65,8 +65,8 @@ export const useInfiniteScrolling = <
       currentFilter,
       currentSort,
       sortAsc,
-      ...(startTime ? [ startTime ] : []),
-      ...(endTime ? [ endTime ] : []),
+      ...(startTime ? [startTime] : []),
+      ...(endTime ? [endTime] : []),
       ...(taskName ? [taskName] : []),
       ...(taskInstance ? [taskInstance] : []),
       searchTermTaskName,
@@ -79,7 +79,9 @@ export const useInfiniteScrolling = <
       currentFilter,
       currentSort,
       sortAsc,
-      startTime, endTime, taskName,
+      startTime,
+      endTime,
+      taskName,
       taskInstance,
       searchTermTaskName,
       searchTermTaskInstance,
@@ -166,7 +168,8 @@ export const useInfiniteScrolling = <
       fetchDataFunction,
       taskNameExactMatch,
       taskInstanceExactMatch,
-      startTime, endTime
+      startTime,
+      endTime,
     ],
   );
 
