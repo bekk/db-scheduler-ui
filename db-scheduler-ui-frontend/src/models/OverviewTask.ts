@@ -26,6 +26,8 @@ export type OverviewTaskCounts = {
 export type OverviewTask = {
   taskName: string;
   recurring: boolean | null;
+  /** A recurring task's schedule, e.g. "every 5m"; null when unknown or per instance. */
+  schedule: string | null;
   instanceCount: number;
   counts: OverviewTaskCounts;
   worstStatus: OverviewTaskStatus;

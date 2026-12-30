@@ -14,6 +14,7 @@
 import { ChakraProvider } from '@chakra-ui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import { MotionConfig } from 'framer-motion';
 import { theme } from 'src/styles/theme';
 import { FrontPage } from './pages/FrontPage';
 
@@ -24,10 +25,13 @@ const queryClient = new QueryClient({
 function App() {
   return (
     <ChakraProvider theme={theme}>
-      <QueryClientProvider client={queryClient}>
-        <FrontPage />
-        <ReactQueryDevtools initialIsOpen={false} />
-      </QueryClientProvider>
+      {/* Chakra's Collapse, Modal etc. animate through framer-motion; honour reduced motion. */}
+      <MotionConfig reducedMotion="user">
+        <QueryClientProvider client={queryClient}>
+          <FrontPage />
+          <ReactQueryDevtools initialIsOpen={false} />
+        </QueryClientProvider>
+      </MotionConfig>
     </ChakraProvider>
   );
 }

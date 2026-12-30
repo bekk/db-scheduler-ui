@@ -20,152 +20,115 @@ import {
   AlertDialogOverlay,
   Box,
   Button,
-  Drawer,
-  DrawerBody,
-  DrawerCloseButton,
-  DrawerContent,
-  DrawerHeader,
-  DrawerOverlay,
   HStack,
+  Input,
   Link,
+  Popover,
+  PopoverBody,
+  PopoverContent,
+  PopoverTrigger,
   Text,
+  useDisclosure,
   useToast,
 } from '@chakra-ui/react';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import JsonViewer from 'src/components/common/JsonViewer';
+import { InstanceTimeline } from 'src/components/overview/InstanceTimeline';
 import { useInstanceDetail } from 'src/hooks/useInstanceDetail';
+import { InstanceDetail, InstanceRun } from 'src/models/InstanceDetail';
 import {
-  InstanceDetail,
-  InstanceRun,
-  InstanceStatus,
-} from 'src/models/InstanceDetail';
-import { isOverdue, overdueColor } from 'src/utils/overdue';
-import deleteTask from 'src/services/deleteTask';
-import runTask from 'src/services/runTask';
+  deleteInstance,
+  rescheduleInstance,
+} from 'src/services/instanceActions';
+import { StaleExecutionError } from 'src/services/StaleExecutionError';
 import colors from 'src/styles/colors';
 import { dateFormatText } from 'src/utils/dateFormatText';
 import { getReadonly } from 'src/utils/config';
-import { formatDistanceToNowStrict } from 'date-fns';
+import { format, formatDistanceToNowStrict } from 'date-fns';
 
-interface InstanceDrawerProps {
-  /** The task whose sole execution to show; null keeps the drawer closed. */
-  taskName: string | null;
-  onClose: () => void;
-  /** Refresh the overview behind the drawer after an action changes the execution. */
+type DetailStatus = ReturnType<typeof useInstanceDetail>['status'];
+
+const InstanceDetailsBody: React.FC<{
+  status: DetailStatus;
+  instance: InstanceDetail | undefined | null;
+  onDone: () => void;
+  onDeleted: () => void;
+  goneText?: string;
+}> = ({ status, instance, onDone, onDeleted, goneText }) => (
+  <>
+    {status === 'loading' && <Muted>Loading instance…</Muted>}
+    {status === 'error' && <Muted>Could not load this instance.</Muted>}
+    {status === 'gone' && (
+      <Muted>
+        {goneText ??
+          'This execution is no longer scheduled — it may have completed or been deleted.'}
+      </Muted>
+    )}
+    {status === 'ambiguous' && (
+      <Muted>
+        This task has more than one execution now, so there is no single one to
+        show.
+      </Muted>
+    )}
+    {status === 'ready' && instance && (
+      <>
+        <InstanceTimeline instance={instance} />
+        <Section label="Task data" />
+        {instance.taskData ? (
+          <Box
+            bgColor={colors.primary['200']}
+            borderRadius="6px"
+            p={3}
+            fontSize="sm"
+            overflowX="auto"
+          >
+            <JsonViewer data={instance.taskData} />
+          </Box>
+        ) : (
+          <Muted>no task data</Muted>
+        )}
+
+        <ExceptionSection instance={instance} />
+        <HistorySection instance={instance} />
+        <Actions
+          // Remounts on a different instance so confirm/busy state doesn't survive a
+          // switch (e.g. Back navigating from one instance's delete-confirm to another's).
+          key={`${instance.taskName}:${instance.id}`}
+          instance={instance}
+          onDone={onDone}
+          onDeleted={onDeleted}
+        />
+      </>
+    )}
+  </>
+);
+
+/** An execution's details in place, e.g. expanded under its row. */
+export const InstanceDetails: React.FC<{
+  taskName: string;
+  instanceId: string;
+  /** Refresh the list around it after an action changes the execution. */
   onChanged: () => void;
-}
-
-const statusLabel: Record<InstanceStatus, string> = {
-  FAILED: 'Failed',
-  RUNNING: 'Running',
-  SCHEDULED: 'Scheduled',
-};
-
-const statusColor: Record<InstanceStatus, string> = {
-  FAILED: colors.failed['200'],
-  RUNNING: colors.running['300'],
-  SCHEDULED: colors.primary['500'],
-};
-
-/** Slide-over detail for a single execution. See `specs/instance-panel/spec.md`. */
-export const InstanceDrawer: React.FC<InstanceDrawerProps> = ({
-  taskName,
-  onClose,
-  onChanged,
-}) => {
-  const { instance, status, refetch } = useInstanceDetail(taskName);
-  // react-query keeps `data` from the last successful fetch around on a failed poll, so gate on
-  // `status` rather than `instance` — otherwise the header keeps a stale badge after the body
-  // has already moved on to a gone/ambiguous/error message.
-  const showInstance = status === 'ready' && !!instance;
-
+  onDeleted: () => void;
+  /** Replaces the "no longer scheduled" text, e.g. for an id that was typed in. */
+  goneText?: string;
+}> = ({ taskName, instanceId, onChanged, onDeleted, goneText }) => {
+  const { instance, status, refetch } = useInstanceDetail(taskName, instanceId);
   return (
-    <Drawer isOpen={!!taskName} placement="right" onClose={onClose} size="md">
-      <DrawerOverlay />
-      <DrawerContent>
-        <DrawerCloseButton />
-        <DrawerHeader borderBottomWidth="1px" pb={3}>
-          <HStack spacing={3} align="center">
-            <Text fontSize="lg" color={colors.primary['600']}>
-              {showInstance ? instance.id : taskName}
-            </Text>
-            {showInstance && (
-              <Text
-                fontSize="sm"
-                fontWeight="bold"
-                color={statusColor[instance.status]}
-              >
-                {statusLabel[instance.status]}
-              </Text>
-            )}
-          </HStack>
-          {/* Only once loaded: before that the title above already shows the task name. */}
-          {showInstance && (
-            <Text
-              fontSize="xs"
-              fontWeight="normal"
-              color={colors.primary['400']}
-            >
-              {taskName}
-            </Text>
-          )}
-        </DrawerHeader>
-
-        <DrawerBody>
-          {status === 'loading' && <Muted>Loading instance…</Muted>}
-          {status === 'error' && <Muted>Could not load this instance.</Muted>}
-          {status === 'gone' && (
-            <Muted>
-              This execution is no longer scheduled — it may have completed or
-              been deleted.
-            </Muted>
-          )}
-          {status === 'ambiguous' && (
-            <Muted>
-              This task has more than one execution now, so there is no single
-              one to show.
-            </Muted>
-          )}
-          {status === 'ready' && instance && (
-            <>
-              <Facts instance={instance} />
-              <Section label="Task data" />
-              {instance.taskData ? (
-                <Box
-                  bgColor={colors.primary['200']}
-                  borderRadius="6px"
-                  p={3}
-                  fontSize="sm"
-                  overflowX="auto"
-                >
-                  <JsonViewer data={instance.taskData} />
-                </Box>
-              ) : (
-                <Muted>no task data</Muted>
-              )}
-
-              <ExceptionSection instance={instance} />
-              <HistorySection instance={instance} />
-              <Actions
-                // Remounts on a different instance so confirm/busy state doesn't survive a
-                // switch (e.g. Back navigating from one instance's delete-confirm to another's).
-                key={`${instance.taskName}:${instance.id}`}
-                instance={instance}
-                onDone={() => {
-                  refetch();
-                  onChanged();
-                }}
-                onDeleted={() => {
-                  onChanged();
-                  onClose();
-                }}
-              />
-            </>
-          )}
-        </DrawerBody>
-      </DrawerContent>
-    </Drawer>
+    <InstanceDetailsBody
+      status={status}
+      instance={instance}
+      goneText={goneText}
+      onDone={() => {
+        refetch();
+        onChanged();
+      }}
+      onDeleted={() => {
+        onChanged();
+        onDeleted();
+      }}
+    />
   );
 };
 
@@ -201,67 +164,6 @@ const Section: React.FC<{ label: string; gated?: boolean }> = ({
       </Text>
     )}
   </HStack>
-);
-
-const Fact: React.FC<{
-  label: string;
-  value: React.ReactNode;
-  color?: string;
-  bold?: boolean;
-}> = ({ label, value, color, bold }) => (
-  <HStack
-    justify="space-between"
-    align="baseline"
-    py={2}
-    borderBottom="1px solid"
-    borderBottomColor={colors.primary['200']}
-    fontSize="sm"
-  >
-    <Text color={colors.primary['500']}>{label}</Text>
-    <Text
-      color={color ?? colors.primary['600']}
-      fontWeight={bold ? 'bold' : 'normal'}
-    >
-      {value}
-    </Text>
-  </HStack>
-);
-
-const Facts: React.FC<{ instance: InstanceDetail }> = ({ instance }) => (
-  <Box>
-    <Fact
-      label="Consecutive failures"
-      value={instance.consecutiveFailures}
-      color={
-        instance.consecutiveFailures > 0 ? colors.failed['200'] : undefined
-      }
-      bold={instance.consecutiveFailures > 0}
-    />
-    <Fact
-      label="Next execution"
-      value={
-        instance.executionTime
-          ? `${dateFormatText(new Date(instance.executionTime))}${
-              isOverdue(instance.executionTime, instance.picked)
-                ? ' · overdue'
-                : ''
-            }`
-          : never()
-      }
-      color={
-        isOverdue(instance.executionTime, instance.picked)
-          ? overdueColor
-          : undefined
-      }
-      bold={isOverdue(instance.executionTime, instance.picked)}
-    />
-    <Fact label="Last failure" value={timestamp(instance.lastFailure)} />
-    <Fact label="Last success" value={timestamp(instance.lastSuccess)} />
-    <Fact
-      label="Picked by"
-      value={instance.picked ? instance.pickedBy : notRunning()}
-    />
-  </Box>
 );
 
 // An absent history block means db-scheduler-ui.history is off.
@@ -397,6 +299,9 @@ const Actions: React.FC<{
     return null;
   }
 
+  // What the actions check against: the server refuses them if the execution has moved on.
+  const shownTime = instance.executionTime ?? '';
+
   const act = async (
     run: () => Promise<void>,
     message: string,
@@ -408,11 +313,15 @@ const Actions: React.FC<{
       toast({ title: message, status: 'success', duration: 3000 });
       after();
     } catch (error) {
+      const stale = error instanceof StaleExecutionError;
       toast({
         title: error instanceof Error ? error.message : 'Action failed',
-        status: 'error',
+        status: stale ? 'warning' : 'error',
         duration: 5000,
       });
+      if (stale) {
+        onDone();
+      }
     } finally {
       setBusy(false);
     }
@@ -432,7 +341,7 @@ const Actions: React.FC<{
         isDisabled={busy || instance.picked}
         onClick={() =>
           act(
-            () => runTask(instance.id, instance.taskName),
+            () => rescheduleInstance(instance.taskName, instance.id, shownTime),
             'Rerun scheduled',
             onDone,
           )
@@ -440,6 +349,18 @@ const Actions: React.FC<{
       >
         Rerun now
       </Button>
+      <RescheduleButton
+        instance={instance}
+        isDisabled={busy || instance.picked}
+        onSet={(at) =>
+          act(
+            () =>
+              rescheduleInstance(instance.taskName, instance.id, shownTime, at),
+            'Execution time updated',
+            onDone,
+          )
+        }
+      />
       <Button
         size="sm"
         colorScheme="red"
@@ -448,10 +369,16 @@ const Actions: React.FC<{
       >
         Delete
       </Button>
-      {instance.picked && (
+      {instance.picked ? (
         <Text fontSize="xs" color={colors.primary['400']}>
           Disabled while running
         </Text>
+      ) : (
+        instance.lastFailure && (
+          <Text fontSize="xs" color={colors.primary['400']}>
+            Rerunning resets the failure count and last-failure time.
+          </Text>
+        )
       )}
       {/* Deletion cannot be undone; spec.md marks it destructive and requires confirmation. */}
       <AlertDialog
@@ -465,11 +392,14 @@ const Actions: React.FC<{
               Delete instance
             </AlertDialogHeader>
             <AlertDialogBody>
-              Delete {instance.taskName} · {instance.id}? The scheduled execution
-              is removed and will not run.
+              Delete {instance.taskName} · {instance.id}? The scheduled
+              execution is removed and will not run.
             </AlertDialogBody>
             <AlertDialogFooter>
-              <Button ref={cancelRef} onClick={() => setConfirmingDelete(false)}>
+              <Button
+                ref={cancelRef}
+                onClick={() => setConfirmingDelete(false)}
+              >
                 Cancel
               </Button>
               <Button
@@ -479,7 +409,8 @@ const Actions: React.FC<{
                 onClick={() => {
                   setConfirmingDelete(false);
                   act(
-                    () => deleteTask(instance.id, instance.taskName),
+                    () =>
+                      deleteInstance(instance.taskName, instance.id, shownTime),
                     'Instance deleted',
                     onDeleted,
                   );
@@ -495,17 +426,69 @@ const Actions: React.FC<{
   );
 };
 
-const timestamp = (value: string | null) =>
-  value ? dateFormatText(new Date(value)) : never();
+// datetime-local works in local time without a zone, to the second.
+const toInputValue = (iso: string | null) =>
+  iso ? format(new Date(iso), "yyyy-MM-dd'T'HH:mm:ss") : '';
 
-const never = () => (
-  <Text as="span" color={colors.primary['400']}>
-    never
-  </Text>
-);
-
-const notRunning = () => (
-  <Text as="span" color={colors.primary['400']}>
-    — (not running)
-  </Text>
-);
+/** Moves the execution to a chosen time, through the same endpoint as Rerun now. */
+const RescheduleButton: React.FC<{
+  instance: InstanceDetail;
+  isDisabled: boolean;
+  onSet: (at: Date) => void;
+}> = ({ instance, isDisabled, onSet }) => {
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  const [draft, setDraft] = useState('');
+  return (
+    <Popover
+      isOpen={isOpen}
+      onOpen={() => {
+        setDraft(toInputValue(instance.executionTime));
+        onOpen();
+      }}
+      onClose={onClose}
+      placement="top-start"
+    >
+      <PopoverTrigger>
+        <Button size="sm" variant="outline" isDisabled={isDisabled}>
+          Change time…
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent width="22rem">
+        <PopoverBody>
+          <Text fontSize="xs" color={colors.primary['400']} mb={2}>
+            New execution time
+          </Text>
+          <HStack
+            as="form"
+            spacing={2}
+            onSubmit={(e: React.FormEvent) => {
+              e.preventDefault();
+              // The instance may have started running while the form was open.
+              if (draft && !isDisabled) {
+                onClose();
+                onSet(new Date(draft));
+              }
+            }}
+          >
+            <Input
+              type="datetime-local"
+              step={1}
+              size="sm"
+              value={draft}
+              aria-label="New execution time"
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <Button
+              size="sm"
+              type="submit"
+              colorScheme="blue"
+              isDisabled={isDisabled}
+            >
+              Set
+            </Button>
+          </HStack>
+        </PopoverBody>
+      </PopoverContent>
+    </Popover>
+  );
+};

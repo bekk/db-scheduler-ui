@@ -39,49 +39,70 @@ public class JdbcLogRepository implements LogRepository {
 
   private static final Logger LOG = LoggerFactory.getLogger(JdbcLogRepository.class);
 
-  private final JdbcTemplate jdbcTemplate;
+  private final Supplier<DataSource> dataSourceSupplier;
   private final Supplier<Serializer> serializerSupplier;
   private final String tableName;
-  private final JdbcCustomization jdbcCustomization;
   private final IdProvider idProvider;
+  private volatile Jdbc cachedJdbc;
   private volatile Serializer cachedSerializer;
+
+  private record Jdbc(JdbcTemplate template, JdbcCustomization customization) {}
 
   public JdbcLogRepository(
       DataSource dataSource,
       Supplier<Serializer> serializerSupplier,
       String tableName,
       IdProvider idProvider) {
-    this.tableName = tableName;
-    this.jdbcTemplate = new JdbcTemplate(dataSource);
+    this(
+        () -> Objects.requireNonNull(dataSource, "dataSource"),
+        serializerSupplier,
+        tableName,
+        idProvider);
+    resolveJdbc();
+  }
+
+  /**
+   * Resolves the data source on the first write, for when it comes from beans that cannot be
+   * created before this repository.
+   */
+  public JdbcLogRepository(
+      Supplier<DataSource> dataSourceSupplier,
+      Supplier<Serializer> serializerSupplier,
+      String tableName,
+      IdProvider idProvider) {
+    this.dataSourceSupplier = Objects.requireNonNull(dataSourceSupplier, "dataSourceSupplier");
     this.serializerSupplier = Objects.requireNonNull(serializerSupplier, "serializerSupplier");
-    this.jdbcCustomization = new AutodetectJdbcCustomization(dataSource);
+    this.tableName = tableName;
     this.idProvider = idProvider;
   }
 
   @Override
   public boolean createIfNotExists(ExecutionLog log) {
+    Jdbc jdbc = resolveJdbc();
     try {
-      jdbcTemplate.update(
-          "insert into "
-              + tableName
-              + "(id, task_name, task_instance, task_data, picked_by, time_started, time_finished,"
-              + " succeeded, duration_ms, exception_class, exception_message, exception_stacktrace)"
-              + " values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-          p -> {
-            p.setLong(1, idProvider.nextId());
-            p.setString(2, log.taskInstance().getTaskName());
-            p.setString(3, log.taskInstance().getId());
-            p.setObject(4, serialize(log.taskInstance().getData()));
-            p.setString(5, log.pickedBy());
-            jdbcCustomization.setInstant(p, 6, log.timeStarted());
-            jdbcCustomization.setInstant(p, 7, log.timeFinished());
-            p.setBoolean(8, log.succeeded());
-            p.setLong(9, Duration.between(log.timeStarted(), log.timeFinished()).toMillis());
-            p.setString(
-                10, log.cause() != null ? truncate(log.cause().getClass().getName(), 255) : null);
-            p.setString(11, log.cause() != null ? log.cause().getMessage() : null);
-            p.setString(12, getStacktrace(log.cause()));
-          });
+      jdbc.template()
+          .update(
+              "insert into "
+                  + tableName
+                  + "(id, task_name, task_instance, task_data, picked_by, time_started, time_finished,"
+                  + " succeeded, duration_ms, exception_class, exception_message, exception_stacktrace)"
+                  + " values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+              p -> {
+                p.setLong(1, idProvider.nextId());
+                p.setString(2, log.taskInstance().getTaskName());
+                p.setString(3, log.taskInstance().getId());
+                p.setObject(4, serialize(log.taskInstance().getData()));
+                p.setString(5, log.pickedBy());
+                jdbc.customization().setInstant(p, 6, log.timeStarted());
+                jdbc.customization().setInstant(p, 7, log.timeFinished());
+                p.setBoolean(8, log.succeeded());
+                p.setLong(9, Duration.between(log.timeStarted(), log.timeFinished()).toMillis());
+                p.setString(
+                    10,
+                    log.cause() != null ? truncate(log.cause().getClass().getName(), 255) : null);
+                p.setString(11, log.cause() != null ? log.cause().getMessage() : null);
+                p.setString(12, getStacktrace(log.cause()));
+              });
       return true;
     } catch (DuplicateKeyException e) {
       LOG.debug("Skipping duplicate execution-log row (id collision): {}", e.getMessage());
@@ -129,6 +150,18 @@ public class JdbcLogRepository implements LogRepository {
       }
     }
     return false;
+  }
+
+  private Jdbc resolveJdbc() {
+    Jdbc cached = cachedJdbc;
+    if (cached != null) {
+      return cached;
+    }
+    DataSource dataSource = Objects.requireNonNull(dataSourceSupplier.get(), "dataSource");
+    Jdbc fresh =
+        new Jdbc(new JdbcTemplate(dataSource), new AutodetectJdbcCustomization(dataSource));
+    cachedJdbc = fresh;
+    return fresh;
   }
 
   private Serializer resolveSerializer() {

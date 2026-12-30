@@ -18,6 +18,8 @@ import java.time.Instant;
 public record OverviewTask(
     String taskName,
     Boolean recurring,
+    /** Short description of a recurring task's schedule, e.g. "every 5m"; null if unknown. */
+    String schedule,
     int instanceCount,
     OverviewTaskCounts counts,
     OverviewTaskStatus worstStatus,

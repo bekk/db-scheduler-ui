@@ -13,11 +13,11 @@
  */
 import {
   Box,
-  Button,
   FormControl,
   FormLabel,
   Heading,
   HStack,
+  Link,
   Stack,
   Switch,
   Table,
@@ -25,70 +25,55 @@ import {
   Tbody,
   Td,
   Text,
+  Tooltip,
   Tr,
 } from '@chakra-ui/react';
 import { ChevronRightIcon } from '@chakra-ui/icons';
+import { formatDistanceToNowStrict } from 'date-fns';
 import { useQuery } from '@tanstack/react-query';
-import { RepeatIcon } from 'src/assets/icons';
-import { InstanceDrawer } from 'src/components/overview/InstanceDrawer';
+import {
+  StatusLabel,
+  StatusLabelKind,
+} from 'src/components/common/StatusLabel';
 import { SummaryStrip } from 'src/components/overview/SummaryStrip';
-import { OverviewTask, OverviewTaskStatus } from 'src/models/OverviewTask';
+import { OverviewTask } from 'src/models/OverviewTask';
 import {
   getOverviewTasks,
   OVERVIEW_TASKS_QUERY_KEY,
 } from 'src/services/getOverviewTasks';
 import colors from 'src/styles/colors';
-import { dateFormatText } from 'src/utils/dateFormatText';
 import { useAutoRefresh } from 'src/hooks/useAutoRefresh';
 import { useOverviewFilters } from 'src/hooks/useOverviewFilters';
-import { useSelectedInstance } from 'src/hooks/useSelectedInstance';
-import { isOverdue as executionOverdue, overdueColor } from 'src/utils/overdue';
 import { applyOverviewFilters } from 'src/utils/overviewFilters';
-import { instancesText, summarizeOverview } from 'src/utils/overviewSummary';
+import { summarizeOverview } from 'src/utils/overviewSummary';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  formatDistanceStrict,
-  formatDistanceToNowStrict,
-  isBefore,
-} from 'date-fns';
-import { useNavigate } from 'react-router-dom';
-
-const statusText: Record<OverviewTaskStatus, string> = {
-  FAILING: 'failing',
-  RUNNING: 'running',
-  SCHEDULED: 'scheduled',
-  DORMANT: 'dormant',
-};
-
-const statusColors: Record<OverviewTaskStatus, string> = {
-  FAILING: colors.failed['200'],
-  RUNNING: colors.running['300'],
-  SCHEDULED: colors.success['200'],
-  DORMANT: colors.primary['400'],
-};
+  absoluteTitle,
+  nextRunText,
+  parseDate,
+  taskKindText,
+} from 'src/utils/overviewWording';
 
 // Matches the app-wide default in App.tsx; named here because this query overrides it.
 const AUTO_REFRESH_MS = 2000;
 
 export const OverviewPage: React.FC = () => {
-  const { enabled: autoRefresh, setEnabled: setAutoRefresh } =
-    useAutoRefresh();
+  const { enabled: autoRefresh, setEnabled: setAutoRefresh } = useAutoRefresh();
   const {
     data = [],
     isLoading,
     isError,
-    refetch,
   } = useQuery([OVERVIEW_TASKS_QUERY_KEY], getOverviewTasks, {
     refetchInterval: autoRefresh ? AUTO_REFRESH_MS : false,
   });
   const { activeFilters, toggleFilter, clearFilters } = useOverviewFilters();
-  const { selected, select, clear } = useSelectedInstance();
 
   const tasks = sortedByName(data);
   const visibleTasks = applyOverviewFilters(tasks, activeFilters);
   const loaded = !isLoading && !isError;
 
   return (
-    <Box>
+    <Box pb={24}>
       <Stack spacing={4} pt={10} pb={2}>
         <HStack justify="space-between" align="center">
           <Heading as="h1" size="lg" color={colors.primary['600']}>
@@ -122,12 +107,16 @@ export const OverviewPage: React.FC = () => {
           />
         )}
       </Stack>
-      <TableContainer overflowX="auto">
-        <Table
-          variant="simple"
-          size="md"
-          sx={{ borderCollapse: 'separate', borderSpacing: '0 8px' }}
-        >
+      {/* One bordered table, rows divided by rules, rather than floating cards. */}
+      <TableContainer
+        overflowX="auto"
+        bgColor="white"
+        border="1px solid"
+        borderColor={colors.primary['300']}
+        borderRadius="8px"
+        mt={2}
+      >
+        <Table variant="simple" size="md">
           <Tbody>
             {isLoading && <MessageRow message="Loading tasks" />}
             {isError && <MessageRow message="Could not load tasks" />}
@@ -135,11 +124,7 @@ export const OverviewPage: React.FC = () => {
               <>
                 {visibleTasks.length > 0 && <ColumnLabels />}
                 {visibleTasks.map((task) => (
-                  <OverviewRow
-                    key={task.taskName}
-                    task={task}
-                    onOpenInstance={select}
-                  />
+                  <OverviewRow key={task.taskName} task={task} />
                 ))}
                 {tasks.length > 0 && visibleTasks.length === 0 && (
                   <MessageRow message="No tasks match the active filters" />
@@ -149,18 +134,12 @@ export const OverviewPage: React.FC = () => {
           </Tbody>
         </Table>
       </TableContainer>
-      <InstanceDrawer
-        taskName={selected}
-        onClose={clear}
-        onChanged={() => void refetch()}
-      />
     </Box>
   );
 };
 
-// Adapts the shared rule in utils/overdue to the aggregate shape of an overview row.
-const overdue = (task: OverviewTask) =>
-  executionOverdue(task.nextExecutionTime, task.counts.running > 0);
+// Narrower windows give the cell padding to the task names.
+const cellPx = { base: 3, lg: 6 };
 
 const columnLabelSx = {
   textTransform: 'uppercase' as const,
@@ -171,370 +150,187 @@ const columnLabelSx = {
   border: 'none',
   borderBottom: '1px solid',
   borderBottomColor: colors.primary['300'],
-  pt: 1,
-  pb: 2,
+  bgColor: '#fafafa',
+  py: 3,
+  px: cellPx,
 };
 
 const ColumnLabels: React.FC = () => (
   <Tr>
     <Td sx={columnLabelSx}>Task</Td>
-    <Td sx={columnLabelSx} width="18%">
+    <Td sx={columnLabelSx} width="1%">
+      Status
+    </Td>
+    <Td sx={columnLabelSx} width="16%">
       Next run
     </Td>
-    <Td sx={columnLabelSx} width="18%">
-      Last run
+    <Td sx={columnLabelSx} width="16%">
+      Instances
     </Td>
     <Td sx={columnLabelSx} width="1%" />
   </Tr>
 );
 
-const OverviewRow: React.FC<{
-  task: OverviewTask;
-  onOpenInstance: (taskName: string) => void;
-}> = ({ task, onOpenInstance }) => {
-  const navigate = useNavigate();
-  const drillDownTarget = `/scheduled/${encodeURIComponent(task.taskName)}`;
-  // Single-instance rows open the instance directly; the rest drill down to the list.
-  const opensInstance = task.instanceCount === 1;
+const labelKind: Record<OverviewTask['worstStatus'], StatusLabelKind> = {
+  FAILING: 'Failing',
+  RUNNING: 'Running',
+  SCHEDULED: 'Scheduled',
+  DORMANT: 'Idle',
+};
 
+const OverviewRow: React.FC<{ task: OverviewTask }> = ({ task }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const drillDownTarget = `/tasks/${encodeURIComponent(task.taskName)}`;
+  // Hands the task page the Overview's URL, filters included, for its breadcrumb.
+  const linkState = { from: location.pathname + location.search };
   const open = () => {
-    if (opensInstance) {
-      onOpenInstance(task.taskName);
-    } else if (task.instanceCount > 0) {
-      navigate(drillDownTarget);
+    if (task.instanceCount > 0) {
+      navigate(drillDownTarget, { state: linkState });
     }
   };
 
+  const hint = task.instanceCount > 0 ? 'Opens the task page' : undefined;
+
   return (
     <Tr
-      sx={rowSx(task, task.instanceCount > 0)}
+      sx={rowSx(task.instanceCount > 0)}
       onClick={open}
       cursor={task.instanceCount > 0 ? 'pointer' : 'default'}
+      title={hint}
     >
+      {/* TableContainer turns wrapping off; long names may wrap rather than widen the table. */}
+      <Td whiteSpace="normal" overflowWrap="break-word">
+        {/* No type icon in front: the sub-line says "recurring", and names stay in line with
+            the column label. */}
+        <Box minW="10rem">
+          <Text
+            fontWeight="bold"
+            fontSize="md"
+            textTransform="uppercase"
+            letterSpacing="wide"
+            color={colors.primary['600']}
+          >
+            {task.instanceCount > 0 ? (
+              // The row is clickable too; the link is what keyboard and middle-click reach.
+              <Link
+                as={RouterLink}
+                to={drillDownTarget}
+                state={linkState}
+                onClick={(e) => e.stopPropagation()}
+                _hover={{ textDecoration: 'none' }}
+              >
+                {task.taskName}
+              </Link>
+            ) : (
+              task.taskName
+            )}
+          </Text>
+          {task.recurring !== null && (
+            <Text color={colors.primary['400']} fontSize="sm">
+              {taskKindText(task)}
+            </Text>
+          )}
+        </Box>
+      </Td>
       <Td>
-        <HStack align="center" spacing={2}>
-          <Box
-            aria-hidden="true"
-            bgColor={dotColor(task.worstStatus)}
-            borderRadius="50%"
-            flexShrink={0}
-            height="0.75rem"
-            width="0.75rem"
-            // No status dot for empty tasks; hidden (not removed) keeps names aligned.
-            visibility={task.instanceCount === 0 ? 'hidden' : 'visible'}
-          />
-          <TaskTypeIcon task={task} />
-          <Box minW={0}>
-            <Text fontWeight="bold">{task.taskName}</Text>
-            <Box color={colors.primary['400']} fontSize="sm">
-              {subLine(task)}
-            </Box>
+        {/* The last run lives here now: it explains the status it sits on. */}
+        <Tooltip
+          label={lastRunHint(task)}
+          isDisabled={!lastRunHint(task)}
+          placement="top"
+          hasArrow
+          openDelay={200}
+        >
+          <Box display="inline-block">
+            <StatusLabel kind={labelKind[task.worstStatus]} />
           </Box>
-        </HStack>
+        </Tooltip>
       </Td>
       <Td>
         <HStack spacing={2}>
-          <ProximityDot task={task} />
           <Text
             title={absoluteTitle(task.nextExecutionTime)}
-            color={overdue(task) ? overdueColor : colors.primary['500']}
-            fontWeight={
-              overdue(task) || task.counts.running > 0 ? 'semibold' : 'normal'
-            }
+            color={colors.primary['500']}
           >
             {nextRunText(task)}
           </Text>
         </HStack>
       </Td>
-      <Td>{lastRunText(task)}</Td>
-      <Td textAlign="right" width="1%" whiteSpace="nowrap">
-        {opensInstance && (
-          <Button
-            size="xs"
-            variant="ghost"
-            color={colors.running['300']}
-            rightIcon={<ChevronRightIcon />}
-            iconSpacing={0}
-            aria-label={`Show details for ${task.taskName}`}
-            onClick={(event) => {
-              // The row handles the same click; without this it would fire twice.
-              event.stopPropagation();
-              open();
-            }}
-          >
-            Details
-          </Button>
+      <Td whiteSpace="nowrap">
+        <InstancesCell task={task} />
+      </Td>
+      <Td textAlign="right" width="1%">
+        {task.instanceCount > 0 && (
+          <ChevronRightIcon
+            boxSize={5}
+            color={colors.primary['400']}
+            aria-label={`Open the task page for ${task.taskName}`}
+          />
         )}
       </Td>
     </Tr>
   );
 };
 
-// Recurring tasks are marked with a repeat icon; everything else gets an empty slot of the
-// same width so task names stay aligned. Tasks whose type the server could not determine
-// (recurring === null) are left unmarked rather than implicitly labelled one-time.
-const TaskTypeIcon: React.FC<{ task: OverviewTask }> = ({ task }) =>
-  task.recurring === true ? (
-    <Box
-      as="span"
-      role="img"
-      aria-label="Recurring task"
-      title="Recurring task"
-      display="flex"
-      alignItems="center"
-      flexShrink={0}
-      color={colors.primary['400']}
-    >
-      <RepeatIcon boxSize={5} />
-    </Box>
-  ) : (
-    <Box aria-hidden="true" flexShrink={0} boxSize="1.25rem" />
-  );
-
-// A dot whose opacity grows as the next run approaches — full for imminent/running,
-// faint for the far future. Rendered invisible (but space-preserving) when there is no
-// upcoming run, so the next-run text stays aligned across rows.
-const ProximityDot: React.FC<{ task: OverviewTask }> = ({ task }) => {
-  const opacity = proximityOpacity(task);
+// A recurring task usually has one instance, so the count shows only when there are more
+// (a persistent schedule can have several).
+const InstancesCell: React.FC<{ task: OverviewTask }> = ({ task }) => {
+  if (
+    task.instanceCount === 0 ||
+    (task.recurring && task.instanceCount === 1)
+  ) {
+    return <Text color={colors.primary['300']}>—</Text>;
+  }
   return (
-    <Box
-      aria-hidden="true"
-      bgColor={colors.primary['600']}
-      borderRadius="50%"
-      flexShrink={0}
-      height="0.5rem"
-      width="0.5rem"
-      opacity={opacity ?? 0}
-    />
+    <Text color={colors.primary['500']}>
+      {task.instanceCount.toLocaleString()}
+      {task.counts.failing > 0 && (
+        <Text as="span" color={colors.failed['200']}>
+          {' · '}
+          {task.counts.failing.toLocaleString()} failing
+        </Text>
+      )}
+    </Text>
   );
 };
 
+function lastRunHint(task: OverviewTask): string | null {
+  const success = parseDate(task.lastSuccess);
+  const failure = parseDate(task.lastFailure);
+  const failedLast = failure && (!success || failure > success);
+  const latest = failedLast ? failure : success;
+  if (!latest) {
+    return null;
+  }
+  return `Last ${
+    failedLast ? 'failure' : 'success'
+  } ${formatDistanceToNowStrict(latest, { addSuffix: true })}`;
+}
+
 const MessageRow: React.FC<{ message: string }> = ({ message }) => (
   <Tr>
-    <Td colSpan={4}>
+    <Td colSpan={5}>
       <Text color={colors.primary['400']}>{message}</Text>
     </Td>
   </Tr>
 );
 
-// Stable alphabetical order, independent of run times — proximity is conveyed by the
-// next-run dot, not by row position (see proximityOpacity).
+// Stable alphabetical order, independent of run times, so rows don't move between refreshes.
 function sortedByName(tasks: OverviewTask[]): OverviewTask[] {
   return [...tasks].sort((a, b) => a.taskName.localeCompare(b.taskName));
 }
 
-// 1 (imminent/overdue/running) → ~0.15 (far future); null when there is no upcoming run.
-// Logarithmic over seconds so the dot fades legibly across the ranges that matter here:
-// ~10s→1.0, 1min→0.8, 10min→0.56, 1h→0.36, ≥1d→0.15.
-function proximityOpacity(task: OverviewTask): number | null {
-  if (task.worstStatus === 'DORMANT' || !task.nextExecutionTime) {
-    return null;
-  }
-  if (task.counts.running > 0) {
-    return 1;
-  }
-  const secondsUntil =
-    (new Date(task.nextExecutionTime).getTime() - Date.now()) / 1000;
-  if (secondsUntil <= 10) {
-    return 1;
-  }
-  return Math.min(1, Math.max(0.15, 1 - (Math.log10(secondsUntil) - 1) / 4));
-}
-
-function subLine(task: OverviewTask) {
-  if (task.instanceCount > 1 && task.recurring !== true) {
-    return (
-      <HStack spacing={1} flexWrap="wrap">
-        <Text as="span">{instancesText(task.instanceCount)}</Text>
-        {countPart(task.counts.failing, 'failing', colors.failed['200'])}
-        {countPart(task.counts.running, 'running', colors.running['300'])}
-        {countPart(task.counts.scheduled, 'scheduled', colors.primary['500'])}
-      </HStack>
-    );
-  }
-
-  const duration = statusDuration(task);
-  const parts: string[] = [];
-
-  // Spells out what the repeat icon marks. Only recurring is stated: a null `recurring`
-  // means the server could not classify the task, not that it is one-time.
-  if (task.recurring === true) {
-    parts.push('recurring');
-  }
-
-  if (task.worstStatus !== 'DORMANT') {
-    const base = statusText[task.worstStatus];
-    parts.push(duration ? `${base} for ${duration}` : base);
-  }
-
-  if (task.recurring !== true) {
-    parts.push(instancesText(task.instanceCount));
-  }
-
-  return parts.join(' · ');
-}
-
-function statusDuration(task: OverviewTask): string | null {
-  if (task.worstStatus === 'FAILING' && task.lastSuccess) {
-    return formatDistanceStrict(new Date(task.lastSuccess), new Date());
-  }
-
-  if (
-    task.worstStatus === 'RUNNING' &&
-    task.instanceCount === 1 &&
-    task.nextExecutionTime
-  ) {
-    return formatDistanceStrict(new Date(task.nextExecutionTime), new Date());
-  }
-
-  return null;
-}
-
-function nextRunText(task: OverviewTask): string {
-  if (task.worstStatus === 'DORMANT' || !task.nextExecutionTime) {
-    return '-';
-  }
-
-  if (task.counts.running > 0) {
-    return 'running now';
-  }
-
-  const date = new Date(task.nextExecutionTime);
-  const distance = formatDistanceToNowStrict(date);
-  return isBefore(date, new Date()) ? `due ${distance} ago` : `in ${distance}`;
-}
-
-function lastRunText(task: OverviewTask) {
-  if (task.worstStatus === 'DORMANT') {
-    return <Text color={colors.primary['400']}>-</Text>;
-  }
-
-  const lastSuccess = parseDate(task.lastSuccess);
-  const lastFailure = parseDate(task.lastFailure);
-
-  if (!lastSuccess && !lastFailure) {
-    return <Text color={colors.primary['400']}>-</Text>;
-  }
-
-  const lastWasFailure =
-    lastFailure !== null && (lastSuccess === null || lastFailure > lastSuccess);
-  const date = lastWasFailure ? lastFailure : lastSuccess;
-
-  if (!date) {
-    return <Text color={colors.primary['400']}>-</Text>;
-  }
-
-  return (
-    <Text
-      title={dateFormatText(date)}
-      color={lastWasFailure ? colors.failed['200'] : colors.success['200']}
-      fontWeight={lastWasFailure ? 'semibold' : 'normal'}
-    >
-      {lastWasFailure ? 'last failure' : 'last success'}{' '}
-      {formatDistanceToNowStrict(date, { addSuffix: true })}
-    </Text>
-  );
-}
-
-function parseDate(value: string | null): Date | null {
-  return value ? new Date(value) : null;
-}
-
-function absoluteTitle(value: string | null): string | undefined {
-  return value ? dateFormatText(new Date(value)) : undefined;
-}
-
-function countPart(count: number, label: string, color: string) {
-  if (count === 0) {
-    return null;
-  }
-
-  return (
-    <>
-      <Text as="span">·</Text>
-      <Text as="span" color={color} fontWeight="semibold">
-        {count} {label}
-      </Text>
-    </>
-  );
-}
-
-function rowBackground(task: OverviewTask): string | undefined {
-  if (task.worstStatus === 'FAILING') {
-    return '#fcf3f3';
-  }
-  if (task.worstStatus === 'RUNNING') {
-    return '#f6f8fd';
-  }
-  if (task.worstStatus === 'DORMANT') {
-    return '#f8f9fa';
-  }
-  return colors.primary['100'];
-}
-
-function rowHoverBackground(task: OverviewTask): string {
-  if (task.worstStatus === 'FAILING') {
-    return '#f7e8e8';
-  }
-  if (task.worstStatus === 'RUNNING') {
-    return '#eef2fc';
-  }
-  if (task.worstStatus === 'DORMANT') {
-    return '#f1f2f3';
-  }
-  return colors.primary['200'];
-}
-
-function rowBorderColor(task: OverviewTask): string {
-  if (task.worstStatus === 'FAILING') {
-    return '#f3dede';
-  }
-  if (task.worstStatus === 'RUNNING') {
-    return '#e7edf9';
-  }
-  if (task.worstStatus === 'DORMANT') {
-    return '#eceef0';
-  }
-  return colors.primary['300'];
-}
-
-function dotColor(status: OverviewTaskStatus): string {
-  if (status === 'DORMANT') {
-    return '#cfd6dc';
-  }
-  if (status === 'SCHEDULED') {
-    return colors.primary['400'];
-  }
-  return statusColors[status];
-}
-
-function rowSx(task: OverviewTask, clickable = false) {
+function rowSx(clickable = false) {
   return {
     '& > td': {
-      bgColor: rowBackground(task),
       borderBottom: '1px solid',
-      borderBottomColor: rowBorderColor(task),
-      borderTop: '1px solid',
-      borderTopColor: rowBorderColor(task),
-      py: 4,
+      borderBottomColor: colors.primary['200'],
+      py: 3,
+      px: cellPx,
       transition: 'background-color 0.12s ease',
     },
-    '& > td:first-of-type': {
-      borderLeft: '1px solid',
-      borderLeftColor: rowBorderColor(task),
-      borderBottomLeftRadius: '8px',
-      borderTopLeftRadius: '8px',
-    },
-    '& > td:last-of-type': {
-      borderRight: '1px solid',
-      borderRightColor: rowBorderColor(task),
-      borderBottomRightRadius: '8px',
-      borderTopRightRadius: '8px',
-    },
-    ...(clickable && {
-      transition: 'filter 0.12s ease',
-      '&:hover > td': { bgColor: rowHoverBackground(task) },
-      '&:hover': { filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.12))' },
-    }),
+    '&:last-of-type > td': { borderBottom: 'none' },
+    ...(clickable && { '&:hover > td': { bgColor: '#f7f8fc' } }),
   };
 }
