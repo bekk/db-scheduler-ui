@@ -19,6 +19,16 @@ are built as they are is in `overview/design-notes.md`; decisions belong there, 
   two flaws: `GET /logs/all` maps `asc=true` to `id desc` (`LogLogic`), and `/tasks/details`
   loads every execution and filters in Java.
 
+## Features
+
+- **Last error on failing rows.** A one-line exception message under each failing row in the
+  task page's list, so the Failing tab shows whether failures share a cause without opening
+  each row. Needs `history=true` (the message is in the log table): one extra query per page
+  for the latest failed log row of each failing instance on it, on the
+  `(task_name, task_instance)` index, and an `exceptionMessage` on `ExecutionRow`. Behind a
+  config option so it can be turned off, e.g. where the extra query or showing exception text
+  in the list is unwanted.
+
 ## Bugs
 
 - **401 redirects ignore `CONTEXT_PATH`.** Every frontend service sends an expired session to
