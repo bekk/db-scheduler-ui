@@ -35,6 +35,8 @@ export const GoToInstance: React.FC<{ onOpen: (id: string) => void }> = ({
     <HStack
       as="form"
       spacing={2}
+      // Narrow screens: the box shrinks rather than pushing the button off the edge.
+      maxW="100%"
       onSubmit={(e: React.FormEvent) => {
         e.preventDefault();
         const id = value.trim();
@@ -43,7 +45,7 @@ export const GoToInstance: React.FC<{ onOpen: (id: string) => void }> = ({
         }
       }}
     >
-      <InputGroup size="sm" width="18rem">
+      <InputGroup size="sm" width="18rem" flexShrink={1} minW={0}>
         <InputLeftElement pointerEvents="none">
           <ArrowForwardIcon color={colors.primary['400']} />
         </InputLeftElement>

@@ -20,6 +20,7 @@ import com.github.kagkarlsson.scheduler.exceptions.TaskInstanceNotFoundException
 import com.github.kagkarlsson.scheduler.task.TaskInstanceId;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -73,7 +74,12 @@ public class InstanceActions {
                 () ->
                     new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "The execution no longer exists"));
-    if (execution.isPicked() || !execution.getExecutionTime().equals(expectedExecutionTime)) {
+    // Milliseconds: the database may keep microseconds, which a client may not send back.
+    if (execution.isPicked()
+        || !execution
+            .getExecutionTime()
+            .truncatedTo(ChronoUnit.MILLIS)
+            .equals(expectedExecutionTime.truncatedTo(ChronoUnit.MILLIS))) {
       throw changed();
     }
   }

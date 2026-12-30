@@ -24,6 +24,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import javax.sql.DataSource;
 import no.bekk.dbscheduler.ui.testsupport.ScheduledTasksTable;
@@ -92,6 +93,18 @@ class InstanceActionsTest {
 
     assertStatus(() -> actions.delete(TASK, "a", SHOWN), HttpStatus.CONFLICT);
     assertThat(client.getScheduledExecution(TaskInstanceId.of(TASK, "a"))).isPresent();
+  }
+
+  @Test
+  void expectedTimeInMilliseconds_matchesAStoredTimeInMicroseconds() {
+    Instant stored = SHOWN.plusNanos(432_808_000);
+    client.reschedule(TaskInstanceId.of(TASK, "a"), stored);
+
+    assertStatus(
+        () -> actions.delete(TASK, "a", stored.plusMillis(1).truncatedTo(ChronoUnit.MILLIS)),
+        HttpStatus.CONFLICT);
+    actions.delete(TASK, "a", stored.truncatedTo(ChronoUnit.MILLIS));
+    assertThat(client.getScheduledExecution(TaskInstanceId.of(TASK, "a"))).isEmpty();
   }
 
   @Test

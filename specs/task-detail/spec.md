@@ -221,7 +221,8 @@ They use their own endpoints, `POST /tasks/instance/reschedule` (with `execution
 when left out) and `POST /tasks/instance/delete`, so the Scheduled page's `/tasks/rerun` and
 `/tasks/delete` stay as they were. Both take the execution time the details show as a required
 `expectedExecutionTime`. The server refuses with **409** when the execution is running or its
-execution time differs (it has run, failed or been rescheduled since the user looked at it),
+execution time differs (compared to the millisecond, since a client may not send back the
+database's microseconds) (it has run, failed or been rescheduled since the user looked at it),
 and 404 when it is gone; the details then say so and refresh instead of acting. The check and
 the update are separate statements, since db-scheduler's `tryReschedule` and `cancel` only
 condition on `picked`; making it atomic needs an expected-time condition in db-scheduler.
