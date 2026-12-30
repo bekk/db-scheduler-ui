@@ -78,7 +78,7 @@ const taskNameStyle = {
   letterSpacing: 'wide',
 };
 
-/** One task's executions, by status. See `specs/task-detail/spec.md`. */
+/** One task's executions, by status. See `specs/overview/design-notes.md`. */
 export const TaskPage: React.FC = () => {
   const { taskName = '' } = useParams<{ taskName: string }>();
   const location = useLocation();
