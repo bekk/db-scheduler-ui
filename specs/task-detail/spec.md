@@ -28,8 +28,8 @@ in memory, on the server or in the browser:
 - Every list request is a **keyset-paged query** bounded by the page size. No request loads a
   task's full execution set, and nothing goes through `TaskLogic` or `Caching`.
 - Counts come from the per-task summary, never from counting loaded rows.
-- The task-level action (rerun failed) streams through the database in batches and never
-  materialises the set.
+- The task-level actions (run all upcoming, rerun failed) walk the database in batches and never
+  materialise the set.
 
 This is why the legacy drill-down (`GET /tasks/details`, which loads every execution in the
 system and pages in Java) is replaced rather than extended.
@@ -80,14 +80,15 @@ Adding one is an upstream change for later.
   | `autoRefresh` | same param and default (off) as the Overview (`useAutoRefresh`)     |
 
 - **From the Overview:** every row with instances navigates to `/tasks/:taskName`, replacing
-  today's `/scheduled/:taskName` target; its button reads **1 instance** or **N instances →**,
-  and the row has "Opens the task page" as a tooltip. Dormant rows (0 instances) stay
-  non-clickable.
+  the old `/scheduled/:taskName` target. The whole row is clickable, with "Opens the task page"
+  as a tooltip; the task name is the link keyboard and middle-click reach, and a chevron ends the
+  row. Its Instances column shows the count and, when any fail, `· N failing` (`—` for a
+  recurring task's single instance). Dormant rows (0 instances) stay non-clickable.
 - **One-instance tasks:** the page shows the header and the single row only (no tabs, toolbar
   or paging). The row is shown closed, then opens after ~150 ms with its details already
   fetched, so the reader sees the page they landed on become the details. Collapsing it keeps
   it closed.
-- **Breadcrumb:** `Overview › <taskName>`. It returns to the Overview with its own query string
+- **Breadcrumb:** `Overview / <taskName>`. It returns to the Overview with its own query string
   (filters, auto-refresh) intact: link with the previous location when there is one, otherwise
   plain `/overview`.
 - The legacy **Scheduled** tab and `/scheduled/:taskName` remain unchanged until the overview
@@ -95,18 +96,21 @@ Adding one is an upstream change for later.
 
 ## Page structure
 
-Sketch (real screenshots replace it once built — see *Delivery*):
+Sketch:
 
 ```
-Overview › send-invoice-email                       ⟳ Auto-refresh   [Rerun all 12 failed…]
-SEND-INVOICE-EMAIL
-  One-time                                                            [Go to instance id…]
-[All 1 204 311] [Failing 12] [Running 3] [Overdue 40] [Scheduled 1 204 256]   Start from [____] now −1h −1d earliest
-INSTANCE                           STATUS     NEXT RUN      LAST RUN          FAILURES
-invoice-2026-11-0088121            Failed     due 3m ago    ✕ 4m ago          3
-{"customerId":4411,"amount":1…     (task-data preview, muted, one line)
+Overview / send-invoice-email
+SEND-INVOICE-EMAIL                                                     Auto-refresh ( )
+One-time
+[1 204 311 ALL] [12 FAILING] [3 RUNNING] [– OVERDUE]
+[→ Exact instance id] [Open]  [From: earliest ▾]                       [Group actions ▾]
+INSTANCE                              STATUS       NEXT RUN       LAST RUN
+OVERDUE · 40
+invoice-2026-11-0088121               Failed ³     due 3m ago     failed 4 minutes ago   Details ⌄
+[customerId 4411] [amount 100]        (task-data preview)
+NEXT HOUR · 50
 …
-                                   [ Load more ]
+Showing 50 of 1 204 311   [Load 50 more]
 View history for this task →                               (history=true only)
 ```
 
@@ -154,7 +158,6 @@ The tabs are the Overview's stat cards (same look as the summary strip), single-
   - *Next run / last run:* same rules and colours as the Overview columns: relative time,
     absolute time on hover, `running now`, overdue as `due 3m ago` in the warning colour,
     `never run`.
-  - *Failures:* `consecutiveFailures`, emphasised red when > 0, `—` when 0.
 - **Order:** `execution_time` ascending, then `task_instance`, which is the database's keyset
   order. No sort controls.
 - **Paging:** keyset, **50 per page**, a **Load 50 more** button beside `Showing X of Y`; when `next` is null the button goes and the line reads `All N shown`.
@@ -198,7 +201,7 @@ section is **not** part of this spec; decide that once the page is in use.
 ### Group actions (task level)
 
 A **`Group actions ▾`** menu at the right of the toolbar, hidden when `read-only=true`. Each item
-names its scope and count, opens a confirmation, and acts on every matching instance of the task,
+names its scope (and its count where the summary has one), opens a confirmation, and acts on every matching instance of the task,
 not only the loaded rows. An item with nothing to act on stays visible but disabled. More can
 join later (e.g. delete all).
 
@@ -221,9 +224,9 @@ They use their own endpoints, `POST /tasks/instance/reschedule` (with `execution
 when left out) and `POST /tasks/instance/delete`, so the Scheduled page's `/tasks/rerun` and
 `/tasks/delete` stay as they were. Both take the execution time the details show as a required
 `expectedExecutionTime`. The server refuses with **409** when the execution is running or its
-execution time differs (compared to the millisecond, since a client may not send back the
-database's microseconds) (it has run, failed or been rescheduled since the user looked at it),
-and 404 when it is gone; the details then say so and refresh instead of acting. The check and
+execution time differs, i.e. it has run, failed or been rescheduled since the user looked at it
+(compared to the millisecond, since a client may not send back the database's microseconds).
+It answers 404 when the execution is gone; the details then say so and refresh instead of acting. The check and
 the update are separate statements, since db-scheduler's `tryReschedule` and `cancel` only
 condition on `picked`; making it atomic needs an expected-time condition in db-scheduler.
 
@@ -245,9 +248,7 @@ condition on `picked`; making it atomic needs an expected-time condition in db-s
 
 ### Per instance
 
-Instance actions (rerun / delete) as above, addressed by id. **Rerun** in the details gets the
-same reset-warning copy. This resolves `../future_features.md` *Rerun silently clears the
-failure history*; remove that entry.
+**Rerun now** in the details gets the same reset-warning copy as Rerun all failed.
 
 ## Backend
 
@@ -297,7 +298,7 @@ success or failure is at or after the call's start are skipped. Absent under `re
 
 ### `POST /db-scheduler-api/tasks/rerunFailed`
 
-On `TaskAdminController`, so it is absent under `read-only=true`.
+On `ExecutionAdminController`, which is absent under `read-only=true`.
 
 ```
 ?taskName=<required>&cutoff=<instant, required>   →   { rescheduled: int }
@@ -305,22 +306,26 @@ On `TaskAdminController`, so it is absent under `read-only=true`.
 
 Pages `withPicked(false).withFailing(true)` in ascending batches (e.g. 500), keeping rows whose
 `last_failure` is before the cutoff. Each goes through `tryReschedule(instance, rerunAt)`, with
-`rerunAt` taken once per call. The client's cutoff is clamped to `rerunAt`, so a client clock running ahead of the server cannot let one call rerun an execution that failed again meanwhile. That skips rows picked or gone meanwhile; it returns false rather
-than throwing. A rerun clears the failure state, so a rescheduled row no longer matches the
+`rerunAt` taken once per call. The client's cutoff is clamped to `rerunAt`, so a client clock
+running ahead of the server cannot let one call rerun an execution that failed again meanwhile.
+`tryReschedule` skips rows picked or gone meanwhile; it returns false rather than throwing. A rerun clears the failure state, so a rescheduled row no longer matches the
 filter and the walk does not meet it again. The legacy `/tasks/rerunGroup` stays untouched for the Scheduled page.
 
 ### `/tasks/instance`
 
-Unchanged contract. The drawer now sends `id` on the task page; the sole-instance path stays for
-the Overview.
+Unchanged contract. The task page always sends `id`; without it the endpoint still returns a
+task's only execution (409 when there are several, 404 when there are none).
 
 ## Frontend pieces
 
 - `TaskPage` (route component), `useTaskExecutions` (`useInfiniteQuery` keyed on taskName,
   status, from), and `useTaskPageParams` (the query-string round trip, styled like
-  `useOverviewFilters`).
-- `InstanceDrawer` / `useInstanceDetail` / `useSelectedInstance` take an optional instance id;
-  the task page uses the `instance` param, the Overview keeps `task`.
+  `useOverviewFilters`; the `instance` param goes through `usePanelParam` for the history
+  behaviour above).
+- `components/task/`: `ExecutionTable` (sections, rows, the open row), `StatusTabs`,
+  `StartFromControl`, `GoToInstance`, `GroupActions`.
+- `InstanceDetails` / `InstanceTimeline` (`components/overview/`) and `useInstanceDetail`,
+  which looks an instance up by id.
 - The shared Overview wording helpers mentioned under *Header*.
 - **Auto-refresh**, when on, refetches the summary and the loaded pages on the Overview's
   interval. *(Builder's call how much of the infinite query to refetch; at minimum the first
@@ -330,7 +335,7 @@ the Overview.
 
 ## Degradation
 
-- **`read-only=true`:** no Rerun-all-failed button, no instance actions (as today).
+- **`read-only=true`:** no Group actions menu, no instance actions.
 - **`history=false`:** no history link; details behave as today.
 - **Task data hidden:** no preview line.
 - **No task definitions** (SchedulerClient-only): unaffected. The page needs only the
@@ -347,24 +352,19 @@ the Overview.
 - `rerunFailed`: only failing, unpicked, last failure before the cutoff, including failures
   waiting for a later retry; an instance rerun during the call is
   not rerun twice; the read-only context has no endpoint.
-- Smoke test in `example-app` for both endpoints; flag-off test.
+- `runAll`: only unpicked executions due later; overdue ones untouched; each read once; one that
+  ran since the call started is skipped.
+- Instance actions: unchanged → done; moved, running → 409; gone → 404; an expected time in
+  milliseconds matches one stored in microseconds.
+- Unreadable task data shows a placeholder instead of failing the page.
+- Smoke tests in `example-app` for the endpoints; flag-off test.
 - Example data: `example-app` needs a task with enough instances (hundreds, a handful failing,
   some overdue) to exercise paging and every tab.
-
-## Delivery
-
-- **One PR** against `main`, with a commit per step:
-  1. db-scheduler 17.x bump + starter migration (*db-scheduler version*).
-  2. Endpoint + tests.
-  3. Page, tabs, list; the Overview links multi-instance rows here.
-  4. Drawer by id, `?instance=`, go-to-instance, `Open task page →`.
-  5. Rerun all failed + reset-warning copy.
-  6. Index recommendation in README and example-app schema.
 
 ## Out of scope
 
 - Retiring `/scheduled/:taskName`, `/tasks/details` or `/tasks/rerunGroup`.
 - A task-level history section, run sparkline or grouping failures by exception.
-- Prefix/contains instance search, sort controls, multi-select and bulk delete, "Run all".
+- Prefix/contains instance search, sort controls, multi-select and bulk delete.
 - The paused/deactivated state (db-scheduler master, unreleased).
-- Reschedule (no backend; `../future_features.md`).
+- A choice of whether Rerun all failed resets failure counts.
